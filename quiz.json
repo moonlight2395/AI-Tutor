@@ -1,0 +1,8 @@
+[
+  "Which numbers does `for i in range(2, 6): print(i)` print?",
+  "Write a for loop that prints the numbers 1 to 5.",
+  "This while loop runs forever. Why does it never end?\n\n```python\nx = 5\nwhile x > 0:\n    print(x)\n```",
+  "What is the difference between break and continue in a loop?",
+  "How many times does the inner loop's print run?\n\n```python\nfor row in range(3):\n    for col in range(4):\n        print(row, col)\n```",
+  "I want the sum of the numbers 1 to 4, but the total is wrong. Where is the mistake?\n\n```python\nfor n in range(1, 5):\n    total = 0\n    total = total + n\nprint(total)\n```"
+]
