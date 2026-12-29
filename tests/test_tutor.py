@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 import prompts
 from retrieval import Retriever, load_chunks
 from run_eval import code_lines, run_case, write_markdown
-from tutor import MIN_SCORE, Tutor
+from tutor import MIN_SCORE, QUICK_REPLIES, Tutor
 
 RETRIEVER = Retriever(load_chunks(ROOT / "notes" / "loops.md"))
 CASES = json.loads((ROOT / "evaluation" / "questions.json").read_text(encoding="utf-8"))
@@ -48,6 +48,13 @@ def test_unrelated_question_is_refused_without_the_model(question):
 @pytest.mark.parametrize("question, section", [
     ("What is indentation?", "What a loop is"),
     ("looping through a string", "The for loop"),
+    ("what is a list comprehension", "Comprehensions"),
+    ("what does yield do", "Generators and yield"),
+    ("how do I loop over two lists at once", "enumerate and zip"),
+    ("why does my for loop have an else", "The else on a loop"),
+    ("how do I loop over a dictionary", "Looping over a dictionary"),
+    ("what is big O", "How fast a loop is"),
+    ("why are items skipped when I remove from a list", "Changing a list while looping over it"),
 ])
 def test_beginner_wording_is_not_refused(question, section):
     chunk, score = RETRIEVER.search(question)[0]
@@ -111,6 +118,106 @@ def test_failed_api_call_costs_no_attempt():
 
 def test_braces_in_learner_code_do_not_break_the_prompt():
     assert Tutor(RETRIEVER, fake_ask()).respond("for loop: print(f'{x}') {").action == "hint"
+
+
+def test_greeting_is_answered_without_the_model():
+    def ask(system, user):
+        raise AssertionError("the model should not be called")
+    tutor = Tutor(RETRIEVER, ask)
+    assert [tutor.respond(m).action for m in ("hi", "Hello!", "thanks")] == ["chat"] * 3
+    assert tutor.problem is None
+
+
+def test_labels_come_from_the_router_model():
+    tutor = Tutor(RETRIEVER, lambda s, u: "a hint", router=lambda s, u: "DEMAND")
+    tutor.respond("while loop")
+    assert tutor.respond("just tell me").action == "demand"
+
+
+def test_small_model_takes_over_when_the_main_one_fails(monkeypatch):
+    import llm
+
+    used = []
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            used.append(model)
+            if model != llm.SMALL_MODEL:
+                raise llm.errors.APIError(429, {"error": {"message": "quota"}})
+            return type("Response", (), {"text": "a hint"})
+
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setattr(llm.genai, "Client", lambda api_key: type("Client", (), {"models": FakeModels()}))
+    assert llm.make_ask("fake")("rules", "question") == "a hint"
+    assert used == [llm.TUTOR_MODEL, llm.SMALL_MODEL]
+
+
+def test_main_model_rests_after_a_failure(monkeypatch):
+    import llm
+
+    used = []
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            used.append(model)
+            if model != llm.SMALL_MODEL:
+                raise llm.errors.APIError(429, {"error": {"message": "quota"}})
+            return type("Response", (), {"text": "a hint"})
+
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setattr(llm.genai, "Client", lambda api_key: type("Client", (), {"models": FakeModels()}))
+    ask = llm.make_ask("fake")
+    ask("rules", "question")
+    ask("rules", "question")
+    assert used == [llm.TUTOR_MODEL, llm.SMALL_MODEL, llm.SMALL_MODEL]
+    monkeypatch.setattr(llm, "time", type("Later", (), {"monotonic": staticmethod(lambda: float("inf"))}))
+    ask("rules", "question")
+    assert used[3] == llm.TUTOR_MODEL
+
+
+def test_reply_is_passed_on_piece_by_piece(monkeypatch):
+    import llm
+
+    class FakeModels:
+        def generate_content_stream(self, model, contents, config):
+            return [type("Piece", (), {"text": t}) for t in ("A loop ", None, "repeats.")]
+
+    monkeypatch.setattr(llm.genai, "Client", lambda api_key: type("Client", (), {"models": FakeModels()}))
+    seen = []
+    turn = Tutor(RETRIEVER, llm.make_ask("fake")).respond("what is a loop", seen.append)
+    assert seen == ["A loop ", "A loop repeats."] and turn.reply == "A loop repeats."
+
+
+def test_refusal_word_is_never_shown_while_streaming():
+    def ask(system, user, on_text):
+        for end in (1, 5, 12):
+            on_text("NOT_IN_NOTES"[:end])
+        return "NOT_IN_NOTES"
+    seen = []
+    assert Tutor(RETRIEVER, ask).respond("for loop in C++", seen.append).action == "refused"
+    assert seen == []
+
+
+def test_page_buttons_skip_the_router():
+    def router(system, user):
+        raise AssertionError("the router should not be called")
+    tutor = Tutor(RETRIEVER, lambda s, u: "a hint", router=router)
+    tutor.respond("while loop")
+    assert [tutor.respond(text).level for text in QUICK_REPLIES] == [2, 3, 3]
+
+
+def test_vague_question_is_answered_when_something_is_on_screen():
+    tutor = Tutor(RETRIEVER, fake_ask("DEMAND"))
+    tutor.screen = "A puzzle about a while loop that never stops"
+    turn = tutor.respond("just solve it")
+    assert turn.level == 1 and tutor.problem.attempts == 0
+    assert "never stops" in turn.prompt
+
+
+def test_off_topic_is_refused_even_with_something_on_screen():
+    tutor = Tutor(RETRIEVER, fake_ask("OFF_TOPIC"))
+    tutor.screen = "A puzzle about a while loop"
+    assert tutor.respond("capital of France?").action == "refused"
 
 
 def test_eval_runner_checks_and_report(tmp_path):

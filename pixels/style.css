@@ -1,0 +1,45 @@
+/* The pixel look. It is added on top of the normal look when PIXELS is True in app.py. */
+@import url("https://fonts.googleapis.com/css2?family=Jersey+15&display=swap");
+
+/* Titles, menus and buttons get the pixel font. Replies and code keep a plain one, so they stay easy to read. */
+.stApp :is(h1, h2, h3), [data-testid="stTopNavLink"] p, [data-testid="stTopNavLink"] span:not([data-testid="stIconMaterial"]),
+.stApp button p, [data-testid="stPopoverBody"] button p, .stApp summary p, [data-testid="stCaptionContainer"] p,
+[data-testid="stWidgetLabel"] p, [data-testid="stProgress"] p, [data-testid="stBadge"], .stMarkdownBadge,
+[data-testid="stChatInputTextArea"] {font-family: "Jersey 15", "Source Sans 3", sans-serif !important; font-weight: 400 !important; font-size: 1.25rem !important; line-height: 1.2}
+[data-testid="stTopNavLink"] :is(p, span:not([data-testid="stIconMaterial"])) {font-size: 1.08rem !important}
+.stApp h1 {font-size: 3.6rem !important; line-height: 1; text-shadow: 4px 4px 0 #0009}
+.stApp h2 {font-size: 2.4rem !important}
+.stApp h3 {font-size: 2rem !important}
+
+/* No round corners anywhere. */
+.stApp *, [data-testid="stPopoverBody"], [data-testid="stPopoverBody"] * {border-radius: 0 !important}
+
+/* A pixel frame: four hard shadows leave a notch in every corner. */
+.st-key-goal, [data-testid="stChatMessage"], [data-testid="stHeader"], [data-testid="stPopoverBody"], [data-testid="stChatInput"] {
+  border: 0 !important; box-shadow: 0 -4px 0 #7a5a3c, 0 4px 0 #3d2a1b, -4px 0 0 #5a4431, 4px 0 0 #5a4431 !important}
+.st-key-goal, [data-testid="stChatMessage"], [data-testid="stExpander"] details {background: #2a1f16}
+[data-testid="stHeader"] {background: #35271b}
+[data-testid="stExpander"] details {border: 4px solid #5a4431; box-shadow: none}
+[data-testid="stChatMessage"] {margin: 4px; width: calc(100% - 8px)}
+[data-testid="stChatInput"] > div {border: 0 !important}
+.stApp pre {border: 4px solid #3d2a1b}
+
+/* Buttons look like keys, and go down when pressed. */
+.stApp [data-testid^="stBaseButton-"]:is([data-testid$="secondary"], [data-testid$="primary"]),
+[data-testid="stPopoverBody"] [data-testid="stBaseButton-secondary"], .st-key-helper [data-testid="stPopoverButton"] {
+  border: 3px solid #1a0d06 !important; box-shadow: inset 3px 3px 0 #ffffff2e, inset -3px -3px 0 #00000059 !important; transition: none}
+.stApp [data-testid^="stBaseButton-"]:is([data-testid$="secondary"], [data-testid$="primary"]):active,
+[data-testid="stPopoverBody"] [data-testid="stBaseButton-secondary"]:active {
+  box-shadow: inset 3px 3px 0 #00000059, inset -3px -3px 0 #ffffff1f !important; transform: translateY(2px)}
+.st-key-helper [data-testid="stPopoverButton"], [data-testid="stTopNavLink"][aria-current="page"],
+.stApp [role="radiogroup"] button:is([aria-checked="true"], [aria-pressed="true"], [data-selected="true"]) {
+  background: #ffa02e !important; box-shadow: inset 3px 3px 0 #ffd98a, inset -3px -3px 0 #c4621a !important}
+
+/* The faces. */
+[data-testid="stChatMessage"] > img, [data-testid="stChatMessageAvatarCustom"], [data-testid="stChatMessage"] img[alt$="avatar"] {
+  width: 48px !important; height: 48px !important; flex: none; image-rendering: pixelated; box-shadow: 0 0 0 3px #1a0d06}
+
+[data-testid="stChatMessage"] {gap: 1rem}
+
+/* The cave wall is drawn small and blown up. */
+#cave-rock, #cave-glow {image-rendering: pixelated}

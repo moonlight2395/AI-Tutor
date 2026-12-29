@@ -1,0 +1,21 @@
+# The look of the whole site. Fonts come from Google Fonts, with a system font as fallback.
+[client]
+toolbarMode = "minimal"  # hides the Deploy button and the menu
+
+[theme]
+base = "dark"
+backgroundColor = "#130D09"
+secondaryBackgroundColor = "#2C2119"
+textColor = "#F6E9D8"
+borderColor = "#5A4431"
+codeBackgroundColor = "#1C140E"
+primaryColor = "#C2410C"
+font = "'Source Sans 3':https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap, sans-serif"
+headingFont = "Cinzel:https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&display=swap, Georgia, serif"
+# Not a font with ligatures: those draw <= and == as one symbol, which confuses beginners.
+codeFont = "'Fira Mono':https://fonts.googleapis.com/css2?family=Fira+Mono:wght@500;700&display=swap, monospace"
+baseRadius = "8px"
+buttonRadius = "8px"
+
+[theme.sidebar]
+backgroundColor = "#1F1610"

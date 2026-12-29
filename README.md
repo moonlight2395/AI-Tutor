@@ -2,6 +2,17 @@
 
 A web app that teaches Python loops to beginners. It answers only from the notes in `notes/loops.md` and gives hints before answers.
 
+- **Tutor:** ask a question and get hints. Needs a Gemini key.
+- **Home:** a short welcome. Every page is a cave (`background.html`), and the cursor is a torch that lights the wall, its gems and, in a wide window, hidden loop tips. Each solved puzzle or trap counts as one gem.
+- **Playground:** paint with nested loops, bend a `range`, and race fast loops against slow ones.
+- **Block Lab:** build 14 programs from draggable blocks, from a countdown to cycle detection. Python runs each one, and you can replay every step.
+- **Loop Traps:** predict what 12 surprising loops print, then watch why.
+
+- **Ask the tutor:** a button on every learning page. It sees the puzzle, trap, toy or topic on screen.
+- **Study notes:** 18 topics. Every example can be replayed step by step.
+
+Only the tutor needs a key. Progress lasts until the page is refreshed.
+
 See [HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the design.
 
 ## Run it
@@ -16,7 +27,11 @@ See [HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the design.
    streamlit run app.py
    ```
 
-The default model is in `llm.py`. To use another, set `GEMINI_MODEL`.
+The models are in `llm.py`: a stronger one writes the replies and a small one sorts messages. To use another one for replies, set `GEMINI_MODEL`.
+
+## Change the look
+
+The site has a pixel look, kept in `pixels/`. To go back to the smooth one, set `PIXELS = False` near the top of `app.py`, then refresh the page.
 
 ## Test it
 
@@ -34,6 +49,10 @@ The evaluation writes `evaluation/results.json` and `evaluation/results.md`. If 
 3. In the app's settings, open Secrets and add `GEMINI_API_KEY = "your-key"`.
 
 Everyone who opens the link uses your key's quota.
+
+## Add a puzzle or a trap
+
+Add an entry to `puzzles.json` or `traps.json`, then run `python -m pytest`. The tests check that the solution works, that every block is needed, that no decoy can replace a line, and that a trap's answer is what Python really prints.
 
 ## Use your own notes
 

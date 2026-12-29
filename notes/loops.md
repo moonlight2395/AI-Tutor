@@ -148,3 +148,115 @@ Also asked as: for or while, difference between for and while, which loop should
 Use `for` when you know what you are going through: a list, a string, or a fixed number of times.
 Use `while` when you do not know how many iterations you need, such as asking for a password until it is correct.
 Any counting `for` loop can be written as a `while` loop, but then you must write the start and the update yourself.
+
+## enumerate and zip
+Also asked as: enumerate, zip, index and item together, position of each item, loop over two lists at once, pair up lists
+
+`enumerate` gives the position and the item together, so you do not need `range(len(...))`.
+
+```python
+for i, fruit in enumerate(["apple", "banana"]):
+    print(i, fruit)
+```
+
+`zip` walks through two lists side by side. It stops when the shorter one runs out.
+
+```python
+for name, score in zip(["Ana", "Ben"], [90, 85]):
+    print(name, score)
+```
+
+## Looping over a dictionary
+Also asked as: dictionary, dict, keys and values, items, count letters
+
+A `for` loop over a dictionary gives its **keys**. Use `.items()` to get the key and the value together.
+
+```python
+ages = {"Ana": 12, "Ben": 14}
+for name, age in ages.items():
+    print(name, age)
+```
+
+Adding or removing keys during the loop raises a `RuntimeError`. Changing the value of an existing key is fine.
+
+## Comprehensions
+Also asked as: list comprehension, one line loop, build in one line, filter items, square brackets with for inside
+
+A comprehension is a loop that builds a list, written on one line.
+Read it as: this value, for each item, if this condition is true.
+
+```python
+squares = [n * n for n in range(5) if n != 2]
+print(squares)       # [0, 1, 9, 16]
+```
+
+It does the same as starting with `[]` and calling `append` inside a `for` loop.
+If it needs more than one `for` and one `if`, a normal loop is usually easier to read.
+
+## The else on a loop
+Also asked as: for else, while else, else after a loop, else without if, no break
+
+A loop can have an `else`. It runs only when the loop finishes **without** `break`. Read it as "no break".
+
+```python
+for n in [3, 5, 7]:
+    if n > 10:
+        print("found a big one")
+        break
+else:
+    print("no big one")
+```
+
+Here no item is above 10, so `break` never runs and the `else` part does. The `else` lines up with `for`, not with `if`.
+
+## Changing a list while looping over it
+Also asked as: remove items while looping, delete items in a loop, modify during iteration, skips items, items are skipped
+
+A `for` loop walks a list by position. If you remove an item, the later items shift left and the loop skips one.
+
+```python
+nums = [1, 2, 2, 3]
+for n in nums:
+    if n == 2:
+        nums.remove(n)
+print(nums)          # [1, 2, 3], one 2 was skipped
+```
+
+The safe way is to build a new one with only the items you want to keep: `[n for n in nums if n != 2]`.
+
+## Generators and yield
+Also asked as: generator, yield, lazy, one value at a time, iterator, endless sequence
+
+A **generator** is a function with `yield`. Each `yield` hands out one value and pauses the function until the next one is needed.
+
+```python
+def countdown(n):
+    while n > 0:
+        yield n
+        n = n - 1
+for x in countdown(3):
+    print(x)
+```
+
+Values are made one at a time, so a generator can describe an endless sequence without filling the memory.
+A generator can be used only once. After that it is empty, and looping over it again does nothing.
+
+## How fast a loop is
+Also asked as: big O, complexity, speed, slow loop, fast, efficient, performance, number of steps, binary search, halving
+
+To judge a loop, ask how the number of steps grows when the data grows. This is called **big O**.
+
+- One loop over n items takes n steps: O(n). Double the data, double the work.
+- A loop over n items inside another one takes n x n steps: O(n²). Double the data, four times the work.
+- Halving what is left each time takes very few steps: O(log n). A million items need about 20.
+
+```python
+n = 1000
+steps = 0
+while n > 1:
+    n = n // 2
+    steps = steps + 1
+print(steps)         # 9
+```
+
+**Binary search** uses halving. In a sorted list, look at the middle item, then throw away the half that cannot contain the target.
