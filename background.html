@@ -11,10 +11,10 @@ html, body {background: #130d09}
 /* Pixel fire: one on the torch, one on the chosen page in the top bar. */
 #cave-flame, #cave-tab {position: fixed; left: 0; top: 0; z-index: 1000001; pointer-events: none; image-rendering: pixelated}
 
-/* The tutor: a rare rainbow gem set into the top bar. app.py fills in the picture. */
-.st-key-helper {position: fixed; top: 18px; right: max(24px, calc(50vw - 576px)); z-index: 999999; width: auto}
+/* The tutor: a rare rainbow gem below the top bar. Not in it: Streamlit Cloud puts its own icons there. app.py fills in the picture. */
+.st-key-helper {position: fixed; top: 84px; right: max(16px, calc(50vw - 588px)); z-index: 999999; width: auto}
 .st-key-helper [data-testid="stPopoverButton"] {
-  background: none !important; border: 0 !important; box-shadow: none !important; color: #ffe9c4; min-height: 48px; padding: 0 6px; gap: 10px}
+  background: #2a1f16e6 !important; border: 0 !important; box-shadow: none !important; color: #ffe9c4; min-height: 48px; padding: 0 10px; gap: 10px}
 .st-key-helper [data-testid="stPopoverButton"]::before {
   content: ""; width: 48px; height: 42px; flex: none; background: url("GEM_PICTURE") center / contain no-repeat;
   image-rendering: pixelated; filter: drop-shadow(0 0 8px #ffb35c99)}
@@ -25,8 +25,8 @@ html, body {background: #130d09}
   .st-key-helper [data-testid="stPopoverButton"]::before {animation: rare-gem 6s steps(24) infinite}
   @keyframes rare-gem {to {filter: hue-rotate(360deg) drop-shadow(0 0 8px #ffb35c99)}}
 }
-/* When the menu needs the whole bar, the gem hangs just below it. */
-@media (min-width: 768px) and (max-width: 1100px) {.st-key-helper {top: 82px; right: 16px}}
+/* On a phone there is only room for the gem. The label is still there for screen readers. */
+@media (max-width: 767px) {.st-key-helper [data-testid="stPopoverButton"] > * {position: absolute; opacity: 0}}
 [data-testid="stPopoverBody"] {width: min(420px, calc(100vw - 32px)); background: #241a12; border: 1px solid #6b5039}
 
 /* Pages use most of the window, up to a width that is still comfortable to read. */

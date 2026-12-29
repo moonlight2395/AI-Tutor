@@ -160,7 +160,7 @@ The text is never run as code, so typing something harmful only gives an error m
 
 ## 9. The gem tutor
 
-The rainbow gem in the top bar, **Ask the tutor**, uses the same `Tutor` class, with one addition: it knows what is on the screen. Each learning page writes a short description into `st.session_state.screen`, such as the puzzle's goal, the learner's last program and what went wrong. That text is added to the prompt.
+The rainbow gem below the top bar, **Ask the tutor**, uses the same `Tutor` class, with one addition: it knows what is on the screen. Each learning page writes a short description into `st.session_state.screen`, such as the puzzle's goal, the learner's last program and what went wrong. That text is added to the prompt.
 
 - "Why does it not work?" shares no words with the notes. Here, the tutor searches with the words on the screen instead of refusing.
 - The router checks every typed question, even the first, so off-topic questions are still refused.

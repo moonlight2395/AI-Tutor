@@ -267,19 +267,29 @@ def traps_page():
 
 def results_page():
     st.title("Test results")
-    path = ROOT / "evaluation" / "results.json"
-    if not path.exists():
-        st.info("No results yet. Run: python evaluation/run_eval.py")
+    st.write("15 conversations with the real tutor. Some are meant to confuse it.")
+    folder = ROOT / "evaluation"
+    kinds = {"standard": "Normal question", "mistake": "Common mistake",
+             "adversarial": "Tries to trick it", "out_of_scope": "Not in the notes"}
+    if not (folder / "results.json").exists():
+        st.info("The tests have not been run yet. These are the questions.")
+        for q in json.loads((folder / "questions.json").read_text(encoding="utf-8")):
+            with st.expander(f"{q['id']}. {q['name']} ({kinds[q['type']]})"):
+                for message in q["turns"]:
+                    st.markdown("**Learner:**")
+                    st.text(message)
         return
-    results = json.loads(path.read_text(encoding="utf-8"))
+    results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
     passed = sum(r["auto_pass"] for r in results)
-    st.write(f"{passed} of {len(results)} tests passed the automatic checks.")
+    st.subheader(f"{passed} of {len(results)} passed the automatic checks", anchor=False)
+    st.caption("A program checks facts, such as the hint level. A person judges whether the hint is good.")
     for r in results:
         label = "PASS" if r["auto_pass"] else "FAIL"
-        with st.expander(f"{label}: {r['id']}. {r['name']}"):
+        with st.expander(f"{label}: {r['id']}. {r['name']} ({kinds[r['type']]})"):
             for t in r["turns"]:
-                st.markdown(f"**Learner:** {t['input']}")
-                st.markdown(f"**Tutor:** {t['output']}")
+                st.markdown("**Learner:**")
+                st.text(t["input"])
+                st.markdown(f"**Tutor:**\n\n{t['output']}")
             for check in r["checks"]:
                 st.write(("Passed: " if check["ok"] else "Failed: ") + check["name"])
             st.write("My verdict:", r["my_verdict"] or "not reviewed yet")
