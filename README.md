@@ -8,7 +8,7 @@ A web app that teaches Python loops to beginners. It answers only from the notes
 - **Block Lab:** build 14 programs from draggable blocks, from a countdown to cycle detection. Python runs each one, and you can replay every step.
 - **Loop Traps:** predict what 12 surprising loops print, then watch why.
 
-- **Ask the tutor:** a button on every learning page. It sees the puzzle, trap, toy or topic on screen.
+- **Ask the tutor:** the rainbow gem in the top bar of every learning page. It sees the puzzle, trap, toy or topic on screen.
 - **Study notes:** 18 topics. Every example can be replayed step by step.
 
 Only the tutor needs a key. Progress lasts until the page is refreshed.

@@ -64,7 +64,7 @@ body:not(.hero) #work>:last-child{grid-column:2;grid-row:2/4;align-self:start}bo
       <div class="code">
         <div class="ln" data-l="1"><i>1</i><span><span class="k">for</span> row <span class="k">in</span> <span class="f">range</span>(16):</span></div>
         <div class="ln" data-l="2"><i>2</i><span>  <span class="k">for</span> col <span class="k">in</span> <span class="f">range</span>(16):</span></div>
-        <div class="ln" data-l="3"><i>3</i><span>    <span class="k">if</span> </span><input id="rule" aria-label="Condition using row and col" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="120"><span>:</span></div>
+        <div class="ln" data-l="3"><i>3</i><span>    <span class="k">if</span> </span><input id="rule" aria-label="Condition using row and col" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="your condition" maxlength="120"><span>:</span></div>
         <div class="ln" data-l="4"><i>4</i><span>      <span class="f">paint</span>(row, col)</span></div>
       </div>
       <div class="state" id="state"></div>
@@ -74,9 +74,10 @@ body:not(.hero) #work>:last-child{grid-column:2;grid-row:2/4;align-self:start}bo
   <p id="caption" hidden></p>
   <div id="extras">
     <p class="msg bad" id="err" role="status" style="margin-top:12px"></p>
-    <div class="bar"><button class="btn main" id="paint">Paint it slowly</button><span class="label">Ideas:</span><span class="bar" id="ideas" style="margin:0"></span></div>
-    <div class="file"><h2>challenge</h2><div class="in goal"><canvas id="target" width="220" height="220" role="img" aria-label="Target picture"></canvas><div>
-      <p id="ask" style="margin-bottom:6px"></p><p class="state" style="min-height:0;margin:0 0 8px" id="score"></p><button class="btn" id="next" style="color:var(--fg)">Skip</button></div></div></div>
+    <div class="file"><h2 id="ctitle">challenge</h2><div class="in goal"><canvas id="target" width="220" height="220" role="img" aria-label="Target picture"></canvas><div>
+      <p id="ask" style="margin-bottom:6px"></p><p class="state" style="min-height:0;margin:0 0 8px" id="score" role="status"></p>
+      <button class="btn main" id="take">Take the challenge</button> <button class="btn" id="next">Skip</button></div></div></div>
+    <div class="bar"><button class="btn" id="paint">Paint it slowly</button><span class="label">Ideas:</span><span class="bar" id="ideas" style="margin:0"></span></div>
   </div>
 </section>
 <section id="range" hidden>
@@ -105,7 +106,7 @@ function report(text){clearTimeout(tell);tell=setTimeout(()=>{if(text!==told){to
 /* Pixel loops */
 const IDEAS=[["Checkerboard","(row + col) % 2 == 0"],["Staircase","col <= row"],["Fractal","row & col == 0"],["Times table","row * col % 7"],["Weave","row ^ col"],["Rainbow","(row + col) // 3"]];
 const TASKS=[["Stripes across, starting at the top","row % 3 == 0"],["One diagonal line","row == col"],["A big X","row == col or row + col == 15"],["A picture frame","row == 0 or row == 15 or col == 0 or col == 15"],["Dots with gaps","row % 3 == 0 and col % 3 == 0"],["A big checkerboard, with 4 by 4 squares","(row // 4 + col // 4) % 2 == 0"]];
-let rule=null,cells=[],upto=256,hover=-1,timer=null,task=0,won=false,show=0;
+let rule=null,cells=[],upto=256,hover=-1,timer=null,task=0,won=false,trying=false,show=0;
 const colour=v=>v===true?COLORS[0]:!v?null:COLORS[(((v-1)%6)+6)%6];
 function drawGrid(cv,vals,limit,mark){
   const x=cv.getContext("2d"),s=cv.width/N,g=s*.1;x.clearRect(0,0,cv.width,cv.height);
@@ -130,7 +131,7 @@ function halt(){clearInterval(timer);timer=null;$("paint").textContent="Paint it
 function read(){
   halt();upto=256;hover=-1;
   try{rule=compile($("rule").value);cells=all(rule);$("err").textContent=""}
-  catch(e){rule=null;cells=[];$("err").textContent=e.message}
+  catch(e){rule=null;cells=[];$("err").textContent=trying&&!$("rule").value.trim()?"":e.message}
   refresh();check();resize();
 }
 function slowly(ms,done){halt();upto=1;hover=-1;$("paint").textContent="Stop";refresh();
@@ -140,15 +141,19 @@ function check(){
   const want=all(compile(TASKS[task][1]));drawGrid($("target"),want,256,-1);
   const same=rule?want.filter((v,i)=>!!v===!!cells[i]).length:0;won=same===256;
   report(`Pixel loops. Two loops go over 16 rows and 16 columns and paint a square when the condition is true. The learner's condition: ${$("rule").value}. ${rule?"":"It has an error: "+$("err").textContent+"."} Challenge: ${TASKS[task][0].toLowerCase()}. ${same} of 256 squares match the challenge.`);
-  $("ask").textContent=`${task+1} of ${TASKS.length}. Write a condition that paints this: ${TASKS[task][0].toLowerCase()}.`;
-  $("score").textContent=won?"All 256 squares match. Solved!":`${same} of 256 squares match`;
+  $("ctitle").textContent=`challenge ${task+1} of ${TASKS.length}`;
+  $("ask").textContent=`Can you paint this? ${TASKS[task][0]}.`;
+  $("score").textContent=won?"All 256 squares match. Solved!":!trying?"Write the condition yourself, and copy the picture.":!$("rule").value.trim()?"Your turn: type a condition in the yellow box on line 3.":`${same} of 256 squares match. Keep going!`;
   $("score").style.color=won?css("--data"):"";
-  $("next").textContent=won?"Next challenge":"Skip";$("next").classList.toggle("main",won);$("next").style.color=won?"#fff":css("--fg");
+  $("take").hidden=trying||won;$("next").textContent=won?"Next challenge":"Skip";$("next").classList.toggle("main",won);
 }
+// Empty the yellow box and put the cursor in it, ready for the learner's own condition.
+function take(){trying=true;setRule("");$("rule").focus();$("rule").scrollIntoView({block:"nearest"})}
 function setRule(t){$("rule").value=t;read()}
 $("rule").oninput=read;
 $("paint").onclick=()=>{if(timer){halt();upto=256;refresh()}else if(rule)slowly(28)};
-$("next").onclick=()=>{task=(task+1)%TASKS.length;check()};
+$("take").onclick=take;
+$("next").onclick=()=>{const go=trying||won;task=(task+1)%TASKS.length;if(go)take();else check();resize()};
 IDEAS.forEach(([n,t])=>{const b=document.createElement("button");b.className="btn";b.textContent=n;b.onclick=()=>setRule(t);$("ideas").append(b)});
 const at=e=>{const b=$("grid").getBoundingClientRect(),c=Math.floor((e.clientX-b.left)/b.width*N),r=Math.floor((e.clientY-b.top)/b.height*N);return r>=0&&c>=0&&r<N&&c<N?r*N+c:-1};
 $("grid").onpointermove=$("grid").onpointerdown=e=>{if(rule&&!timer&&mode==="pixels"){hover=at(e);refresh()}};

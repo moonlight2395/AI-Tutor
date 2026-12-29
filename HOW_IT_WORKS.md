@@ -14,7 +14,7 @@ This website teaches Python loops to beginners. Its tutor gives hints before ans
 6. [Talking to Gemini, quickly](#6-talking-to-gemini-quickly)
 7. [Block Lab and Loop Traps](#7-block-lab-and-loop-traps)
 8. [The Playground](#8-the-playground)
-9. [The corner tutor](#9-the-corner-tutor)
+9. [The gem tutor](#9-the-gem-tutor)
 10. [The web page and its look](#10-the-web-page-and-its-look)
 11. [How it is tested](#11-how-it-is-tested)
 12. [Limits](#12-limits)
@@ -154,11 +154,13 @@ In "Pixel loops", the learner types a condition such as `(row + col) % 2 == 0`. 
 
 The text is never run as code, so typing something harmful only gives an error message.
 
+**Take the challenge** empties the box and shows a target picture. The page counts how many of the 256 squares match, so any condition that paints the picture is accepted.
+
 "Range explorer" shows where a `range` lands. "Loop race" compares how many steps fast and slow loops need.
 
-## 9. The corner tutor
+## 9. The gem tutor
 
-The **Ask the tutor** button uses the same `Tutor` class, with one addition: it knows what is on the screen. Each learning page writes a short description into `st.session_state.screen`, such as the puzzle's goal, the learner's last program and what went wrong. That text is added to the prompt.
+The rainbow gem in the top bar, **Ask the tutor**, uses the same `Tutor` class, with one addition: it knows what is on the screen. Each learning page writes a short description into `st.session_state.screen`, such as the puzzle's goal, the learner's last program and what went wrong. That text is added to the prompt.
 
 - "Why does it not work?" shares no words with the notes. Here, the tutor searches with the words on the screen instead of refusing.
 - The router checks every typed question, even the first, so off-topic questions are still refused.

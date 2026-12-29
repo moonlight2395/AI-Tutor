@@ -143,6 +143,14 @@ def test_starter_question_and_quick_reply_reach_the_tutor(monkeypatch):
     assert app.session_state["tutor"].problem.attempts == 2
 
 
+def test_home_page_leads_to_the_tutor():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
+    app.button[0].click().run()
+    assert not app.exception and app.title[0].value == "Python Loops Tutor"
+
+
 def test_background_script_has_no_raw_tags():
     """Streamlit silently drops a script that contains something like a tag."""
     import re

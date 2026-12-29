@@ -26,12 +26,12 @@
 
 /* Buttons look like keys, and go down when pressed. */
 .stApp [data-testid^="stBaseButton-"]:is([data-testid$="secondary"], [data-testid$="primary"]),
-[data-testid="stPopoverBody"] [data-testid="stBaseButton-secondary"], .st-key-helper [data-testid="stPopoverButton"] {
+[data-testid="stPopoverBody"] [data-testid="stBaseButton-secondary"] {
   border: 3px solid #1a0d06 !important; box-shadow: inset 3px 3px 0 #ffffff2e, inset -3px -3px 0 #00000059 !important; transition: none}
 .stApp [data-testid^="stBaseButton-"]:is([data-testid$="secondary"], [data-testid$="primary"]):active,
 [data-testid="stPopoverBody"] [data-testid="stBaseButton-secondary"]:active {
   box-shadow: inset 3px 3px 0 #00000059, inset -3px -3px 0 #ffffff1f !important; transform: translateY(2px)}
-.st-key-helper [data-testid="stPopoverButton"], [data-testid="stTopNavLink"][aria-current="page"],
+[data-testid="stTopNavLink"][aria-current="page"],
 .stApp [role="radiogroup"] button:is([aria-checked="true"], [aria-pressed="true"], [data-selected="true"]) {
   background: #ffa02e !important; box-shadow: inset 3px 3px 0 #ffd98a, inset -3px -3px 0 #c4621a !important}
 

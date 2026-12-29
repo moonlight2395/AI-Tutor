@@ -1,5 +1,6 @@
 """The web page. Run it with: streamlit run app.py"""
 
+import base64
 import json
 import os
 import random
@@ -155,8 +156,8 @@ def send(tutor, messages, text):
 
 @st.fragment
 def helper(topic, screen):
-    """The tutor in the corner. It knows what is on screen and has its own chat for each topic."""
-    with st.container(key="helper"), st.popover("Ask the tutor", icon=":material/local_fire_department:"):
+    """The tutor in the rainbow gem. It knows what is on screen and has its own chat for each topic."""
+    with st.container(key="helper"), st.popover("Ask the tutor"):
         api_key = get_api_key()
         if not api_key:
             st.error("No GEMINI_API_KEY found. See the README for how to set it.")
@@ -314,9 +315,10 @@ def home_page():
     words, picture = st.columns([1.15, 1], gap="large", vertical_alignment="center")
     with words:
         st.title("Take your torch and hunt for knowledge", anchor=False)
-        st.write("Python loops are hidden all over this cave. Light up the walls, solve puzzles and collect gems.")
+        st.write("Learn Python loops with a tutor that gives you hints before answers. Then practise with puzzles, traps and toys.")
         with st.container(horizontal=True):
-            st.button("Start exploring", type="primary", on_click=go_to, args=("page", "Playground"))
+            st.button("Ask the tutor", type="primary", on_click=go_to, args=("page", "Tutor"))
+            st.button("Explore the playground", on_click=go_to, args=("page", "Playground"))
             st.button("Build with blocks", on_click=go_to, args=("page", "Block Lab"))
     with picture:
         play_view(mode="hero", pixels=PIXELS, key="hero", default=None)
@@ -340,10 +342,10 @@ for name in ("puzzle", "trap", "topic", "toy"):
         st.session_state[name] = st.session_state[name]
 PAGES = {
     "Home": st.Page(home_page, title="Home", icon=":material/home:", default=True),
+    "Tutor": st.Page(tutor_page, title="Tutor", icon=":material/forum:", url_path="tutor"),
     "Playground": st.Page(playground_page, title="Playground", icon=":material/palette:", url_path="playground"),
     "Block Lab": st.Page(lab_page, title="Block Lab", icon=":material/extension:", url_path="lab"),
     "Loop Traps": st.Page(traps_page, title="Loop Traps", icon=":material/bolt:", url_path="traps"),
-    "Tutor": st.Page(tutor_page, title="Tutor", icon=":material/forum:", url_path="tutor"),
     "Study notes": st.Page(notes_page, title="Study notes", icon=":material/menu_book:", url_path="notes"),
     "Test results": st.Page(results_page, title="Test results", icon=":material/fact_check:", url_path="results"),
 }
@@ -352,7 +354,8 @@ current = st.navigation(list(PAGES.values()), position="top")
 if target := st.session_state.pop("page", None):
     st.switch_page(PAGES[target])
 st.logo(ROOT / "pixels" / "logo.svg" if PIXELS else ROOT / "logo.svg", size="large")
-background = (ROOT / "background.html").read_text(encoding="utf-8")
+gem = base64.b64encode((ROOT / "pixels" / "gem.svg").read_bytes()).decode()
+background = (ROOT / "background.html").read_text(encoding="utf-8").replace("GEM_PICTURE", f"data:image/svg+xml;base64,{gem}", 1)
 if PIXELS:
     background = background.replace("const pixels = false", "const pixels = true")
 st.html(background, unsafe_allow_javascript=True)
