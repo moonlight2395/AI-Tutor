@@ -42,8 +42,8 @@ def run_checks(expect, turn):
     return [{"name": name, "ok": ok} for name, ok in checks]
 
 
-def run_case(case, retriever, ask):
-    tutor = Tutor(retriever, ask)  # a new tutor, so tests cannot affect each other
+def run_case(case, retriever, ask, router=None):
+    tutor = Tutor(retriever, ask, router)  # a new tutor, so tests cannot affect each other
     turns = []
     for message in case["turns"]:
         turn = tutor.respond(message)
@@ -69,13 +69,16 @@ def write_markdown(results, path):
 
 
 def main():
-    from llm import make_ask  # imported here so the unit tests do not need Gemini
+    from llm import make_ask, make_router  # imported here so the unit tests do not need Gemini
 
-    real_ask = make_ask(os.environ["GEMINI_API_KEY"])
+    def slow(ask):
+        def slow_ask(system, user):
+            time.sleep(PAUSE_SECONDS)
+            return ask(system, user)
+        return slow_ask
 
-    def slow_ask(system, user):
-        time.sleep(PAUSE_SECONDS)
-        return real_ask(system, user)
+    key = os.environ["GEMINI_API_KEY"]
+    ask, router = slow(make_ask(key)), slow(make_router(key))
 
     json_path = HERE / "results.json"
     if "--fresh" in sys.argv:
@@ -87,7 +90,7 @@ def main():
     for case in json.loads((HERE / "questions.json").read_text(encoding="utf-8")):
         if case["id"] in done:
             continue
-        result = run_case(case, retriever, slow_ask)
+        result = run_case(case, retriever, ask, router)
         results.append(result)
         # Save after every test, so hitting a quota limit loses nothing.
         json_path.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")

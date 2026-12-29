@@ -1,0 +1,417 @@
+<style>
+/* The cave is drawn on canvases behind the page, so the page itself has to be see-through. */
+html, body {background: #130d09}
+.stApp {background: transparent}
+#cave-rock, #cave-gems {position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none}
+#cave-rock {z-index: -2}
+#cave-gems {z-index: -1}
+/* The torch's glow lies over everything, so panels warm up too. */
+#cave-glow {position: fixed; left: 0; top: 0; width: 460px; height: 460px; z-index: 1000000; pointer-events: none; mix-blend-mode: screen}
+
+/* Pixel fire: one on the torch, one on the chosen page in the top bar. */
+#cave-flame, #cave-tab {position: fixed; left: 0; top: 0; z-index: 1000001; pointer-events: none; image-rendering: pixelated}
+
+/* The tutor that waits in the corner of every learning page. */
+.st-key-helper {position: fixed; right: 24px; bottom: 24px; z-index: 1000; width: auto}
+.st-key-helper [data-testid="stPopover"] > div > button, .st-key-helper [data-testid="stPopoverButton"] {
+  background: linear-gradient(180deg, #ffc766, #f08a24); border-color: #ffc766; color: #24140a; box-shadow: 0 6px 20px #000a}
+[data-testid="stPopoverBody"] {width: min(420px, calc(100vw - 32px)); background: #241a12; border: 1px solid #6b5039}
+
+/* Pages use most of the window, up to a width that is still comfortable to read. */
+[data-testid="stMainBlockContainer"], [data-testid="stBottomBlockContainer"] {max-width: 1240px; padding-left: 32px; padding-right: 32px}
+
+/* In a narrow column, choices go onto new lines instead of scrolling sideways. */
+[data-testid="stColumn"] [data-testid="stButtonGroup"] [role="radiogroup"] {flex-wrap: wrap !important; overflow: visible !important; mask-image: none !important; -webkit-mask-image: none !important}
+
+/* The top bar: a slab of stone. */
+[data-testid="stHeader"] {
+  top: 12px; left: 50%; right: auto; transform: translateX(-50%); width: min(1176px, calc(100vw - 24px));
+  border-radius: 10px; border: 1px solid #6b5039;
+  background: linear-gradient(180deg, #4a382af5, #2c2018f5 55%, #21170ff5);
+  box-shadow: inset 0 1px 0 #ffd9a033, inset 0 -3px 0 #0005, 0 10px 26px #000a;
+}
+[data-testid="stTopNavLink"] {border-radius: 6px; transition: background .15s}
+[data-testid="stTopNavLink"]:hover {background: #ffb35c26}
+[data-testid="stTopNavLink"][aria-current="page"] {
+  background: linear-gradient(180deg, #ffc766, #f08a24); box-shadow: 0 0 18px #ff8a1f70;
+}
+[data-testid="stTopNavLink"][aria-current="page"] * {color: #24140a !important}
+/* Solid slabs, so that text is easy to read when the wall behind lights up. */
+.st-key-goal, [data-testid="stChatMessage"], [data-testid="stExpander"] details {
+  background: linear-gradient(160deg, #35281e, #211811); border: 1px solid #5a4431; border-radius: 10px;
+  box-shadow: inset 0 1px 0 #ffd9a024;
+}
+[data-testid="stChatMessage"] {padding: 1rem 1.1rem}
+[data-testid="stBottom"], [data-testid="stBottom"] > div {background: transparent}
+[data-testid="stBottom"] {background: linear-gradient(transparent, #130d09 45%)}
+/* The chosen puzzle, topic or toy matches the chosen page in the top bar. */
+.stApp [role="radiogroup"] button:is([aria-checked="true"], [aria-pressed="true"], [data-selected="true"]) {
+  background: linear-gradient(180deg, #ffc766, #f08a24); border-color: #ffc766;
+}
+.stApp [role="radiogroup"] button:is([aria-checked="true"], [aria-pressed="true"], [data-selected="true"]) * {color: #24140a}
+.stApp h1 {color: #f0d3a4; letter-spacing: .01em; text-shadow: 0 -1px 0 #0009, 0 1px 0 #ffe7c21f}
+</style>
+<script>
+// A cave wall lit by the cursor. Streamlit may run this again when the page is redrawn, so only start it once.
+if (!window.loopBackground) {
+  window.loopBackground = true;
+  const pixels = false;   // app.py turns this on for the pixel look
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const add = id => {
+    const c = document.createElement("canvas");
+    c.id = id;
+    c.setAttribute("aria-hidden", "true");
+    document.body.prepend(c);
+    return c;
+  };
+  const gemsCanvas = add("cave-gems"), rockCanvas = add("cave-rock"), glowCanvas = add("cave-glow");
+  const pen = gemsCanvas.getContext("2d"), fire = glowCanvas.getContext("2d");
+  const torch = {x: innerWidth * .72, y: innerHeight * .3};
+  let seen = false, lastMove = 0, frame = null, before = 0, flicker = 1, rings = [], sparks = [];
+
+  // The cursor: the shaft of a torch. The flames are a separate canvas. The top of the torch is the point that clicks.
+  // Written with %3C and so on, because Streamlit removes scripts that contain raw tags.
+  const art = "%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2266%22 viewBox=%220 0 48 66%22 shape-rendering=%22crispEdges%22%3E%3Crect x=%229%22 y=%223%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%2212%22 y=%223%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%2215%22 y=%223%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%2218%22 y=%223%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%226%22 y=%226%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%229%22 y=%226%22 width=%223%22 height=%223%22 fill=%22%23ffb347%22/%3E%3Crect x=%2212%22 y=%226%22 width=%223%22 height=%223%22 fill=%22%23c4551a%22/%3E%3Crect x=%2215%22 y=%226%22 width=%223%22 height=%223%22 fill=%22%23c4551a%22/%3E%3Crect x=%2218%22 y=%226%22 width=%223%22 height=%223%22 fill=%22%237a2f12%22/%3E%3Crect x=%2221%22 y=%226%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%226%22 y=%229%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%229%22 y=%229%22 width=%223%22 height=%223%22 fill=%22%23ffb347%22/%3E%3Crect x=%2212%22 y=%229%22 width=%223%22 height=%223%22 fill=%22%23c4551a%22/%3E%3Crect x=%2215%22 y=%229%22 width=%223%22 height=%223%22 fill=%22%237a2f12%22/%3E%3Crect x=%2218%22 y=%229%22 width=%223%22 height=%223%22 fill=%22%237a2f12%22/%3E%3Crect x=%2221%22 y=%229%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%226%22 y=%2212%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%229%22 y=%2212%22 width=%223%22 height=%223%22 fill=%22%23c4551a%22/%3E%3Crect x=%2212%22 y=%2212%22 width=%223%22 height=%223%22 fill=%22%237a2f12%22/%3E%3Crect x=%2215%22 y=%2212%22 width=%223%22 height=%223%22 fill=%22%237a2f12%22/%3E%3Crect x=%2218%22 y=%2212%22 width=%223%22 height=%223%22 fill=%22%2343190c%22/%3E%3Crect x=%2221%22 y=%2212%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%229%22 y=%2215%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%2212%22 y=%2215%22 width=%223%22 height=%223%22 fill=%22%2343190c%22/%3E%3Crect x=%2215%22 y=%2215%22 width=%223%22 height=%223%22 fill=%22%2343190c%22/%3E%3Crect x=%2218%22 y=%2215%22 width=%223%22 height=%223%22 fill=%22%231a0b05%22/%3E%3Crect x=%229%22 y=%2218%22 width=%223%22 height=%223%22 fill=%22%2314110e%22/%3E%3Crect x=%2212%22 y=%2218%22 width=%223%22 height=%223%22 fill=%22%238d8478%22/%3E%3Crect x=%2215%22 y=%2218%22 width=%223%22 height=%223%22 fill=%22%23c9c0b2%22/%3E%3Crect x=%2218%22 y=%2218%22 width=%223%22 height=%223%22 fill=%22%235a534a%22/%3E%3Crect x=%2221%22 y=%2218%22 width=%223%22 height=%223%22 fill=%22%2314110e%22/%3E%3Crect x=%229%22 y=%2221%22 width=%223%22 height=%223%22 fill=%22%2314110e%22/%3E%3Crect x=%2212%22 y=%2221%22 width=%223%22 height=%223%22 fill=%22%238d8478%22/%3E%3Crect x=%2215%22 y=%2221%22 width=%223%22 height=%223%22 fill=%22%23c9c0b2%22/%3E%3Crect x=%2218%22 y=%2221%22 width=%223%22 height=%223%22 fill=%22%235a534a%22/%3E%3Crect x=%2221%22 y=%2221%22 width=%223%22 height=%223%22 fill=%22%2314110e%22/%3E%3Crect x=%2212%22 y=%2224%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2215%22 y=%2224%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2218%22 y=%2224%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2221%22 y=%2224%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2224%22 y=%2224%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2212%22 y=%2227%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2215%22 y=%2227%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2218%22 y=%2227%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2221%22 y=%2227%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2224%22 y=%2227%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2215%22 y=%2230%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2218%22 y=%2230%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2221%22 y=%2230%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2224%22 y=%2230%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2227%22 y=%2230%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2215%22 y=%2233%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2218%22 y=%2233%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2221%22 y=%2233%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2224%22 y=%2233%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2227%22 y=%2233%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2218%22 y=%2236%22 width=%223%22 height=%223%22 fill=%22%2314110e%22/%3E%3Crect x=%2221%22 y=%2236%22 width=%223%22 height=%223%22 fill=%22%238d8478%22/%3E%3Crect x=%2224%22 y=%2236%22 width=%223%22 height=%223%22 fill=%22%23c9c0b2%22/%3E%3Crect x=%2227%22 y=%2236%22 width=%223%22 height=%223%22 fill=%22%235a534a%22/%3E%3Crect x=%2230%22 y=%2236%22 width=%223%22 height=%223%22 fill=%22%2314110e%22/%3E%3Crect x=%2218%22 y=%2239%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2221%22 y=%2239%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2224%22 y=%2239%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2227%22 y=%2239%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2230%22 y=%2239%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2221%22 y=%2242%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2224%22 y=%2242%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2227%22 y=%2242%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2230%22 y=%2242%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2233%22 y=%2242%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2221%22 y=%2245%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2224%22 y=%2245%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2227%22 y=%2245%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2230%22 y=%2245%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2233%22 y=%2245%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2224%22 y=%2248%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2227%22 y=%2248%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2230%22 y=%2248%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2233%22 y=%2248%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2236%22 y=%2248%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2224%22 y=%2251%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2227%22 y=%2251%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2230%22 y=%2251%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2233%22 y=%2251%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2236%22 y=%2251%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2227%22 y=%2254%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2230%22 y=%2254%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2233%22 y=%2254%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2236%22 y=%2254%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2239%22 y=%2254%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2227%22 y=%2257%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2230%22 y=%2257%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2233%22 y=%2257%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2236%22 y=%2257%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2239%22 y=%2257%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2230%22 y=%2260%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3Crect x=%2233%22 y=%2260%22 width=%223%22 height=%223%22 fill=%22%239a6535%22/%3E%3Crect x=%2236%22 y=%2260%22 width=%223%22 height=%223%22 fill=%22%237a4b24%22/%3E%3Crect x=%2239%22 y=%2260%22 width=%223%22 height=%223%22 fill=%22%234d2c13%22/%3E%3Crect x=%2242%22 y=%2260%22 width=%223%22 height=%223%22 fill=%22%231a0d06%22/%3E%3C/svg%3E";
+  const cursor = `url("data:image/svg+xml,${art}") 14 6, auto`;
+  const typing = 'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea';
+  function giveTorch(doc) {
+    if (!doc || !doc.head || doc.getElementById("torch-cursor")) return;
+    const style = doc.createElement("style");
+    style.id = "torch-cursor";
+    style.textContent = `*, *::before, *::after {cursor: ${cursor} !important} ${typing} {cursor: text !important}`;
+    doc.head.append(style);
+  }
+
+  // Rock. One picture holds the slope and height of the stone. The graphics card then works out
+  // how much light from the torch hits each point, so bumps and cracks shade as you move.
+  const TEX = 512;
+  function rockTexture() {
+    const height = new Float32Array(TEX * TEX);
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let cells = 4, size = 1, k = 0; k < 7; k++, cells *= 2, size *= .53) {
+      const grid = Float32Array.from({length: cells * cells}, random), step = cells / TEX;
+      for (let y = 0; y < TEX; y++) {
+        const gy = y * step, y0 = Math.floor(gy), fy = gy - y0, sy = fy * fy * (3 - 2 * fy);
+        const a = y0 * cells, b = ((y0 + 1) % cells) * cells;
+        for (let x = 0; x < TEX; x++) {
+          const gx = x * step, x0 = Math.floor(gx), x1 = (x0 + 1) % cells, fx = gx - x0, sx = fx * fx * (3 - 2 * fx);
+          const top = grid[a + x0] + (grid[a + x1] - grid[a + x0]) * sx, low = grid[b + x0] + (grid[b + x1] - grid[b + x0]) * sx;
+          const v = top + (low - top) * sy;
+          // Folding the middle layers makes sharp ridges and cracks.
+          height[y * TEX + x] += size * (k > 0 && k < 4 ? 1 - Math.abs(2 * v - 1) : v);
+        }
+      }
+    }
+    const out = new Uint8Array(TEX * TEX * 4), at = (x, y) => height[((y + TEX) % TEX) * TEX + (x + TEX) % TEX];
+    for (let y = 0; y < TEX; y++)
+      for (let x = 0; x < TEX; x++) {
+        const i = (y * TEX + x) * 4, bend = v => Math.max(0, Math.min(255, 128 + v * 900));
+        out[i] = bend(at(x - 1, y) - at(x + 1, y));
+        out[i + 1] = bend(at(x, y - 1) - at(x, y + 1));
+        out[i + 2] = Math.max(0, Math.min(255, at(x, y) * 105));
+        out[i + 3] = 255;
+      }
+    return out;
+  }
+
+  let rock = null;
+  function startRock() {
+    const gl = rockCanvas.getContext("webgl", {alpha: false, antialias: false});
+    if (!gl) return;   // the plain brown page colour is the fallback
+    const part = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); return s; };
+    const program = gl.createProgram();
+    gl.attachShader(program, part(gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"));
+    gl.attachShader(program, part(gl.FRAGMENT_SHADER, `
+      precision highp float;
+      uniform vec2 screen, torch; uniform float ratio, power, bands; uniform sampler2D stone;
+      void main() {
+        vec2 at = vec2(gl_FragCoord.x, screen.y - gl_FragCoord.y) / ratio;
+        vec4 big = texture2D(stone, at / 1150.), small = texture2D(stone, at / 430. + .37);
+        vec2 slope = (big.xy - .5) * 2.2 + (small.xy - .5) * 1.1;
+        vec3 normal = normalize(vec3(slope, .75));
+        vec3 ray = vec3(torch - at, 120.);
+        float far = length(ray.xy);
+        float hit = max(dot(normal, normalize(ray)), 0.);
+        float reach = 1. / (1. + pow(far / 210., 2.2));
+        float hollow = mix(.35, 1.1, smoothstep(.35, .95, big.z * .7 + small.z * .3));
+        vec3 rock = mix(vec3(.30, .20, .14), vec3(.62, .45, .31), small.z) * hollow;
+        vec3 flame = mix(vec3(1., .36, .10), vec3(1., .74, .42), reach);
+        float day = .40 + .34 * max(dot(normal, normalize(vec3(-.4, -.7, .6))), 0.);
+        gl_FragColor = vec4(rock * (vec3(.95, .74, .58) * day + flame * hit * reach * power), 1.);
+        // The pixel look uses only a few shades.
+        if (bands > 0.) {
+          float light = max(gl_FragColor.r, .02);
+          gl_FragColor.rgb *= max(1., floor(light * bands + .5)) / bands / light;
+        }
+      }`));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.bindAttribLocation(program, 0, "p");
+    gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TEX, TEX, 0, gl.RGBA, gl.UNSIGNED_BYTE, rockTexture());
+    gl.generateMipmap(gl.TEXTURE_2D);
+    const spot = name => gl.getUniformLocation(program, name);
+    rock = {gl, screen: spot("screen"), torch: spot("torch"), ratio: spot("ratio"), power: spot("power"), bands: spot("bands"), scale: pixels ? 1 / 6 : 1};
+  }
+
+  // Gems, and short lessons carved into the wall on both sides of the page.
+  const COLORS = ["#5c7bff", "#ffc93c", "#ff8f78", "#5fe0a5", "#bd9cff", "#6fd8ff"];
+  const LESSONS = ["range stops\nbefore the end", "while needs\na way out", "loop else means\n“no break”", "break leaves,\ncontinue skips", "never remove\nwhile you walk", "halving beats\ncounting", "yield, then\nwait", "for each row,\nevery column"];
+  let gems = [], carvings = [];
+  function hide() {
+    const noise = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+    gems = [];
+    const gap = 58, cols = Math.ceil(innerWidth / gap), rows = Math.ceil(innerHeight / gap);
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < cols; col++) {
+        const n = row * 97 + col + 1;
+        if (noise(n) < .3) continue;
+        gems.push({x: (col + .15 + noise(n + .3) * .7) * gap, y: (row + .15 + noise(n + .6) * .7) * gap,
+          size: 4 + noise(n + .9) ** 2 * 9, turn: noise(n + .2) * 6.28, color: COLORS[(row + col) % COLORS.length], level: 0});
+      }
+    carvings = [];
+    const margin = (innerWidth - 1200) / 2;
+    if (margin > 150)
+      for (let i = 0, y = 170; y < innerHeight - 60; i++, y += 190)
+        for (const side of [0, 1])
+          carvings.push({text: LESSONS[(i * 2 + side) % LESSONS.length].split("\n"), y: y + side * 85,
+            x: side ? innerWidth - margin / 2 : margin / 2, tilt: (noise(i * 2 + side + 5) - .5) * .22});
+  }
+
+  // A gem made of squares: 1 is the stone, 2 the pale facet, 3 the shaded side.
+  const GEM = ["0111110", "1221133", "1111133", "0111330", "0011300", "0001000"];
+  function pixelGem(g) {
+    const size = g.size > 7 ? 3 : 2, x = Math.round(g.x / size) * size, y = Math.round(g.y / size) * size;
+    GEM.forEach((row, j) => [...row].forEach((kind, i) => {
+      if (kind === "0") return;
+      pen.globalAlpha = (.1 + g.level * .85) * (kind === "3" ? .6 : 1);
+      pen.fillStyle = kind === "2" ? "#fff" : g.color;
+      pen.fillRect(x + (i - 3) * size, y + (j - 3) * size, size, size);
+    }));
+    pen.globalAlpha = 1;
+  }
+
+  function gem(g) {
+    if (pixels) return pixelGem(g);
+    const bright = g.level, s = g.size * (1 + bright * .35);
+    pen.save();
+    pen.translate(g.x, g.y);
+    pen.rotate(g.turn);
+    pen.globalAlpha = .1 + bright * .85;
+    if (bright > .25) { pen.shadowColor = g.color; pen.shadowBlur = 16 * bright; }
+    pen.fillStyle = g.color;
+    pen.beginPath();
+    pen.moveTo(0, -s); pen.lineTo(s * .75, -s * .3); pen.lineTo(s * .5, s * .8); pen.lineTo(-s * .5, s * .8); pen.lineTo(-s * .75, -s * .3);
+    pen.closePath(); pen.fill();
+    pen.shadowBlur = 0;
+    pen.globalAlpha = .06 + bright * .6;   // a pale facet makes it look cut
+    pen.fillStyle = "#fff";
+    pen.beginPath(); pen.moveTo(0, -s); pen.lineTo(s * .2, -s * .1); pen.lineTo(-s * .75, -s * .3); pen.closePath(); pen.fill();
+    pen.restore();
+  }
+
+  function drawWall(step) {
+    let busy = false;
+    pen.clearRect(0, 0, innerWidth, innerHeight);
+    for (const ring of rings) ring.radius += 11 * step;
+    rings = rings.filter(r => r.radius < 520);
+    for (const g of gems) {
+      let target = Math.max(0, 1 - Math.hypot(g.x - torch.x, g.y - torch.y) / 210);
+      for (const r of rings)
+        if (Math.abs(Math.hypot(g.x - r.x, g.y - r.y) - r.radius) < 26) target = Math.max(target, 1 - r.radius / 540);
+      g.level = Math.max(target, g.level * .94 ** step);
+      if (g.level < .02) g.level = 0; else if (g.level > target + .02) busy = true;
+      gem(g);
+    }
+    pen.textAlign = "center";
+    pen.font = pixels ? "26px 'Jersey 15', sans-serif" : "600 19px Cinzel, Georgia, serif";
+    for (const c of carvings) {
+      const near = Math.max(0, 1 - Math.hypot(c.x - torch.x, c.y - torch.y) / 330);
+      if (!near) continue;
+      pen.save();
+      pen.translate(c.x, c.y);
+      if (!pixels) pen.rotate(c.tilt);
+      c.text.forEach((line, i) => {
+        pen.globalAlpha = Math.min(1, near * 1.5);
+        pen.fillStyle = "#1a0d06"; pen.fillText(line, 1.5, i * 29 + 2);
+        pen.fillStyle = "#ffbe7a"; pen.fillText(line, 0, i * 29);
+      });
+      pen.restore();
+    }
+    return busy || rings.length > 0;
+  }
+
+  function drawFire(now, step) {
+    const c = 230;
+    fire.clearRect(0, 0, 460, 460);
+    if (!seen) return;
+    glowCanvas.style.transform = `translate(${torch.x - c}px, ${torch.y - c}px)`;
+    const glow = fire.createRadialGradient(c, c, 0, c, c, 220);
+    [[0, .26], [.12, .18], [.4, .08], [1, 0]].forEach(([at, a]) => glow.addColorStop(at, `rgba(255, 138, 48, ${a * flicker})`));
+    fire.fillStyle = glow;
+    fire.fillRect(0, 0, 460, 460);
+    if (calm) return;
+    if (sparks.length < 9 && Math.random() < .14) sparks.push({x: torch.x, y: torch.y - 6, side: (Math.random() - .5) * 1.2, up: 1 + Math.random() * 1.6, life: 1});
+    for (const s of sparks) {
+      s.x += (s.side + Math.sin(now / 160 + s.up * 9) * .5) * step; s.y -= s.up * step; s.life -= .02 * step;
+      fire.fillStyle = `rgba(255, ${150 + s.life * 90 | 0}, 80, ${Math.max(0, s.life)})`;
+      fire.fillRect(Math.round((s.x - torch.x + c) / 3) * 3, Math.round((s.y - torch.y + c) / 3) * 3, 3, 3);
+    }
+    sparks = sparks.filter(s => s.life > 0);
+  }
+
+  // Pixel fire. The bottom row is always hot. Every step, each pixel passes its heat to the one
+  // above, a little cooler and a little to the side. The first DOOM games used this trick.
+  const HEAT = [null, "#5e1408", "#9c2609", "#d9480f", "#f97316", "#ffa02e", "#ffd24a", "#fff3b0"];
+  class Fire {
+    constructor(id, wide, high, cooling) {
+      this.canvas = add(id);
+      this.high = high;
+      this.cooling = cooling;
+      this.resize(wide);
+    }
+    resize(wide) {
+      if (wide === this.wide) return;
+      this.wide = wide;
+      this.heat = new Uint8Array(wide * this.high);
+      this.canvas.width = wide;
+      this.canvas.height = this.high;
+      this.canvas.style.width = wide * 3 + "px";
+      this.canvas.style.height = this.high * 3 + "px";
+    }
+    step(from, to, wind) {
+      const {wide, high, heat} = this;
+      for (let x = 0; x < wide; x++) heat[(high - 1) * wide + x] = x >= from && x < to ? 35 : 0;
+      for (let y = 1; y < high; y++)
+        for (let x = 0; x < wide; x++) {
+          const side = x + Math.floor(Math.random() * 3) - 1 + wind;
+          if (side < 0 || side >= wide) continue;
+          heat[(y - 1) * wide + side] = Math.max(0, heat[y * wide + x] - Math.floor(Math.random() * this.cooling));
+        }
+      for (let x = 0; x < wide; x++) if (Math.random() < .3) heat[x] = 0;
+      const p = this.canvas.getContext("2d");
+      p.clearRect(0, 0, wide, high);
+      heat.forEach((h, i) => {
+        const color = HEAT[Math.floor(h / 4.5)];
+        if (color) { p.fillStyle = color; p.fillRect(i % wide, Math.floor(i / wide), 1, 1); }
+      });
+    }
+    place(x, y) { this.canvas.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; }
+    show(on) { this.canvas.style.display = on ? "" : "none"; }
+  }
+  const flame = new Fire("cave-flame", 19, 20, 7), tab = new Fire("cave-tab", 30, 11, 10);
+  let lastX = torch.x;
+
+  const placeFlame = () => { flame.show(seen); flame.place(torch.x - 28, torch.y - 53); };
+  function placeTab() {
+    const link = document.querySelector('[data-testid="stTopNavLink"][aria-current="page"]'), box = link && link.getBoundingClientRect();
+    tab.show(!!box && box.width > 0);
+    if (!box || !box.width) return;
+    tab.resize(Math.ceil(box.width / 3));
+    tab.place(box.left, box.top - 30);
+  }
+  function burn() {
+    if (document.hidden) return;
+    // Moving the torch blows its flame the other way.
+    const speed = torch.x - lastX;
+    lastX = torch.x;
+    flame.step(7, 12, Math.abs(speed) > 8 && Math.random() < .5 ? -Math.sign(speed) : 0);
+    placeTab();
+    tab.step(1, tab.wide - 1, 0);
+  }
+
+  function draw(now) {
+    frame = null;
+    const step = Math.min(3, (now - before) / 16.7 || 1);
+    before = now;
+    if (!calm) flicker = 1 + Math.sin(now / 83) * .05 + Math.sin(now / 37) * .035 + Math.sin(now / 211) * .06;
+    if (rock) {
+      const {gl} = rock;
+      gl.uniform2f(rock.screen, rockCanvas.width, rockCanvas.height);
+      gl.uniform2f(rock.torch, torch.x, torch.y);
+      gl.uniform1f(rock.ratio, rock.scale);
+      gl.uniform1f(rock.power, 1.75 * flicker);
+      gl.uniform1f(rock.bands, pixels ? 16 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    const busy = drawWall(step);
+    drawFire(now, step);
+    // The flame keeps burning for a while, then rests to save the battery.
+    if (busy || (!calm && now - lastMove < 8000)) wake();
+  }
+  const wake = () => { frame = frame || requestAnimationFrame(draw); };
+
+  function pointer(x, y, pressed) {
+    torch.x = x; torch.y = y;
+    seen = true;
+    placeFlame();
+    lastMove = performance.now();
+    if (pressed && !calm && rings.length < 4) rings.push({x, y, radius: 12});
+    wake();
+  }
+
+  function resize() {
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    gemsCanvas.width = innerWidth * ratio;
+    gemsCanvas.height = innerHeight * ratio;
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (rock) {
+      rockCanvas.width = innerWidth * rock.scale;
+      rockCanvas.height = innerHeight * rock.scale;
+      rock.gl.viewport(0, 0, rockCanvas.width, rockCanvas.height);
+    }
+    hide();
+    wake();
+  }
+
+  addEventListener("pointermove", e => pointer(e.clientX, e.clientY, false), {passive: true});
+  addEventListener("pointerdown", e => pointer(e.clientX, e.clientY, true), {passive: true});
+  // The toys live in frames, and a frame keeps the cursor to itself. So listen inside each one too,
+  // as soon as its page exists.
+  const joined = new WeakSet();
+  const putOut = () => { seen = false; placeFlame(); wake(); };
+  // Switching windows sends no "mouseleave". Clicking into a frame also blurs the page, so check who has the focus.
+  const checkFocus = () => setTimeout(() => { if (!document.hasFocus()) putOut(); }, 0);
+  function joinFrames() {
+    for (const f of document.querySelectorAll("iframe")) {
+      let page = null;
+      try { page = f.contentDocument; } catch (error) { /* a frame from another site */ }
+      if (!page || !page.documentElement) continue;
+      giveTorch(page);
+      if (joined.has(page)) continue;
+      joined.add(page);
+      for (const type of ["pointermove", "pointerdown"])
+        page.addEventListener(type, e => {
+          const box = f.getBoundingClientRect();
+          pointer(box.left + e.clientX, box.top + e.clientY, type === "pointerdown");
+        }, {passive: true});
+      // The cursor can leave the window straight from a frame, and then only the frame is told.
+      page.documentElement.addEventListener("mouseleave", putOut);
+      page.defaultView.addEventListener("blur", checkFocus);
+    }
+  }
+  setInterval(joinFrames, 80);
+  // Dragging a link starts the browser's own drag, and the torch would freeze until it ends.
+  addEventListener("dragstart", e => { if (e.target.closest && e.target.closest("a")) e.preventDefault(); });
+  // Put the flame out when the cursor leaves the window.
+  document.documentElement.addEventListener("mouseleave", putOut);
+  addEventListener("blur", checkFocus);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) putOut(); });
+  // Coming back: light it where the cursor is now, even before it moves.
+  addEventListener("pointerover", e => pointer(e.clientX, e.clientY, false), {passive: true});
+  addEventListener("resize", resize);
+  glowCanvas.width = glowCanvas.height = 460;
+  giveTorch(document);
+  placeFlame();
+  if (calm) { for (let i = 0; i < 40; i++) burn(); setInterval(placeTab, 300); } else setInterval(burn, 55);
+  startRock();
+  resize();
+  document.fonts.load(pixels ? "26px 'Jersey 15'" : "600 19px Cinzel").then(wake, () => {});
+}
+</script>
