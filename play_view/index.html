@@ -39,7 +39,7 @@ svg text{font:500 13px var(--mono);fill:var(--dim)}
 .track{height:22px;border-radius:99px;background:#ffffff1f;overflow:hidden}.track div{height:100%;width:0;border-radius:99px}
 .lane .end{color:var(--dim)}
 /* The home page shows only the picture, with its condition underneath. */
-.hero .two{display:block}.hero .two>:first-child,.hero .file>h2{display:none}
+.hero .two{display:block}.hero .two>:first-child,.hero .file>h2,.hero #intro,.hero #extras{display:none}
 #caption{font:500 14px var(--mono);text-align:center;margin:12px 0 0}#caption span{background:var(--branch);color:#1c2550;border-radius:7px;padding:4px 10px;display:inline-block}
 /* On a wide page the picture sits beside everything else, so it all fits on one screen. */
 @media(min-width:900px){
@@ -106,7 +106,7 @@ function report(text){clearTimeout(tell);tell=setTimeout(()=>{if(text!==told){to
 /* Pixel loops */
 const IDEAS=[["Checkerboard","(row + col) % 2 == 0"],["Staircase","col <= row"],["Fractal","row & col == 0"],["Times table","row * col % 7"],["Weave","row ^ col"],["Rainbow","(row + col) // 3"]];
 const TASKS=[["Stripes across, starting at the top","row % 3 == 0"],["One diagonal line","row == col"],["A big X","row == col or row + col == 15"],["A picture frame","row == 0 or row == 15 or col == 0 or col == 15"],["Dots with gaps","row % 3 == 0 and col % 3 == 0"],["A big checkerboard, with 4 by 4 squares","(row // 4 + col // 4) % 2 == 0"]];
-let rule=null,cells=[],upto=256,hover=-1,timer=null,task=0,won=false,trying=false,show=0;
+let rule=null,cells=[],upto=256,hover=-1,timer=null,task=0,won=false,trying=false,wait=null;
 const colour=v=>v===true?COLORS[0]:!v?null:COLORS[(((v-1)%6)+6)%6];
 function drawGrid(cv,vals,limit,mark){
   const x=cv.getContext("2d"),s=cv.width/N,g=s*.1;x.clearRect(0,0,cv.width,cv.height);
@@ -148,7 +148,11 @@ function check(){
   $("take").hidden=trying||won;$("next").textContent=won?"Next challenge":"Skip";$("next").classList.toggle("main",won);
 }
 // Empty the yellow box and put the cursor in it, ready for the learner's own condition.
-function take(){trying=true;setRule("");$("rule").focus();$("rule").scrollIntoView({block:"nearest"})}
+function take(){
+  trying=true;clearTimeout(wait);
+  // The bat outside reads this number. When it goes up, the bat offers help.
+  wait=setTimeout(()=>{if(!won)document.documentElement.dataset.stuck=1+Number(document.documentElement.dataset.stuck||0)},30000);
+  setRule("");$("rule").focus();$("rule").scrollIntoView({block:"nearest"})}
 function setRule(t){$("rule").value=t;read()}
 $("rule").oninput=read;
 $("paint").onclick=()=>{if(timer){halt();upto=256;refresh()}else if(rule)slowly(28)};
@@ -158,6 +162,8 @@ IDEAS.forEach(([n,t])=>{const b=document.createElement("button");b.className="bt
 const at=e=>{const b=$("grid").getBoundingClientRect(),c=Math.floor((e.clientX-b.left)/b.width*N),r=Math.floor((e.clientY-b.top)/b.height*N);return r>=0&&c>=0&&r<N&&c<N?r*N+c:-1};
 $("grid").onpointermove=$("grid").onpointerdown=e=>{if(rule&&!timer&&mode==="pixels"){hover=at(e);refresh()}};
 $("grid").onpointerleave=()=>{hover=-1;refresh()};
+// The home page: paint one idea after another, for as long as the page is open.
+let show=0;
 function hero(){
   setRule(IDEAS[show][1]);
   const chip=document.createElement("span");chip.textContent=`if ${IDEAS[show][1]}:`;$("caption").replaceChildren(chip);
@@ -224,7 +230,7 @@ addEventListener("message",e=>{
   if(t){const s=document.documentElement.style;s.setProperty("--bg",t.backgroundColor);s.setProperty("--fg",t.textColor);s.setProperty("--soft",t.secondaryBackgroundColor);document.documentElement.classList.toggle("dark",t.base==="dark")}
   if(first){
     $(mode==="hero"?"pixels":mode).hidden=false;
-    if(mode==="hero"){document.body.classList.add("hero");$("extras").hidden=$("intro").hidden=true;$("caption").hidden=false;hero()}
+    if(mode==="hero"){document.body.classList.add("hero");$("caption").hidden=false;hero()}
     if(mode==="pixels")setRule(IDEAS[0][1]);
     if(mode==="range")drawRange();
     if(mode==="race")ready();

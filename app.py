@@ -1,9 +1,9 @@
 """The web page. Run it with: streamlit run app.py"""
 
-import base64
 import json
 import os
 import random
+import time
 from pathlib import Path
 
 import streamlit as st
@@ -12,15 +12,26 @@ import streamlit.components.v1 as components
 import lab
 from llm import make_ask, make_router
 from retrieval import Retriever, load_chunks
-from tutor import MAX_LEVEL, QUICK_REPLIES, Tutor
+from tutor import HELPER_STARTERS, MAX_LEVEL, QUICK_REPLIES, Tutor
 
 ROOT = Path(__file__).parent
 PIXELS = True  # the pixel look. Set to False to go back to the smooth one.
-STARTERS = ["What is a loop?", "Why does my while loop never stop?", "What is the difference between break and continue?"]
-HELPER_STARTERS = ["Where do I start?", "What am I doing wrong?"]
+STARTER = "What is a loop?"
+# Every practice page: (what it is, what to do).
+GUIDE = {
+    "Study notes": ("Short lessons on 19 loop topics, each with an example.",
+                    "Pick a topic and read it. Then switch on **Watch it run** to see Python go through the code line by line."),
+    "Playground": ("Three toys that show what loops do. You cannot break anything.",
+                   "Choose a toy, then change its numbers or its code and watch what happens."),
+    "Block Lab": ("Puzzles where you build a small program from ready-made blocks.",
+                  "Read the goal, put the blocks in order, and indent the lines that belong inside a loop. Then press **Run program**."),
+    "Loop Traps": ("Short programs that do something surprising.",
+                   "Read the code, choose what you think it prints, and lock in your answer. Then watch what really happens."),
+}
 FACES = {"user": ":material/person:", "assistant": ":material/all_inclusive:"}
 if PIXELS:
     FACES = {"user": str(ROOT / "pixels" / "user.svg"), "assistant": str(ROOT / "pixels" / "tutor.svg")}
+LEFT_EARLY = "*You left before I finished. Ask again to get the whole reply.*"
 LEVEL_NAMES = {1: "First help", 2: "Smaller step", 3: "Full walkthrough"}
 LEVEL_COLORS = {"Beginner": "green", "Explorer": "blue", "Pro": "orange", "Master": "violet"}
 PUZZLES = {p["id"]: p for p in lab.load("puzzles.json")}
@@ -28,7 +39,7 @@ TRAPS = {t["id"]: t for t in lab.load("traps.json")}
 
 # The drag-and-drop editor and replay. It is one HTML file, with nothing to install.
 lab_view = components.declare_component("lab_view", path=str(ROOT / "lab_view"))
-# The Playground toys and the animation on the home page. It runs entirely in the browser.
+# The Playground toys. They run entirely in the browser.
 play_view = components.declare_component("play_view", path=str(ROOT / "play_view"))
 
 
@@ -42,17 +53,60 @@ def get_api_key():
         return None
 
 
-def new_tutor(api_key):
-    chunks = load_chunks(ROOT / "notes" / "loops.md")
-    return Tutor(Retriever(chunks), make_ask(api_key), make_router(api_key))
+@st.cache_resource
+def get_models(api_key):
+    """One connection for all visitors, so that nobody waits for a new one."""
+    return remember(make_ask(api_key)), make_router(api_key)
+
+
+def remember(ask):
+    """Keep replies. The same prompt, such as a starter question, is then answered at once."""
+    replies = {}
+
+    def quick_ask(system, user, on_text=None):
+        if (system, user) not in replies:
+            if len(replies) >= 300:
+                replies.clear()
+            replies[system, user] = ask(system, user, on_text)
+        elif on_text:
+            on_text(replies[system, user])
+        return replies[system, user]
+
+    return quick_ask
 
 
 def new_session(api_key):
-    st.session_state.tutor = new_tutor(api_key)
-    st.session_state.messages = []  # what the page draws: {"role", "text", "turn"}
+    chunks = load_chunks(ROOT / "notes" / "loops.md")
+    st.session_state.tutor = Tutor(Retriever(chunks), *get_models(api_key))
+    # One conversation for the whole site: {"role", "text", "turn", "about", "seconds"}
+    st.session_state.messages = []
 
 
-def show_details(turn):
+def get_tutor(topic, screen):
+    """The visitor's tutor and conversation, or None if there is no key."""
+    api_key = get_api_key()
+    if not api_key:
+        st.error("No GEMINI_API_KEY found. See the README for how to set it.")
+        return None
+    if "tutor" not in st.session_state:
+        new_session(api_key)
+    st.session_state.tutor.look_at(topic, screen)
+    return st.session_state.tutor, st.session_state.messages
+
+
+def draw_messages(messages, details):
+    place = ""
+    for m in messages:
+        if m["about"] != place:
+            place = m["about"]
+            st.caption(f"About: {place or 'loops in general'}")
+        with st.chat_message(m["role"], avatar=FACES[m["role"]]):
+            st.markdown(m["text"])
+            if details and m["turn"]:
+                show_details(m["turn"], m["seconds"])
+
+
+def show_details(turn, seconds):
     """The transparency panel under each reply."""
     if turn.action == "chat":
         return
@@ -62,6 +116,7 @@ def show_details(turn):
     st.caption(f"Hint level {turn.level} of {MAX_LEVEL}: {LEVEL_NAMES[turn.level]}")
     with st.expander("How this reply was made"):
         st.write(turn.reason)
+        st.write(f"The first words came after {seconds[0]:.1f} seconds, and the whole reply took {seconds[1]:.1f}.")
         for chunk, score in turn.matches:
             st.markdown(f"**{chunk.title}** (match score {score:.2f})")
             st.markdown(chunk.text)
@@ -69,54 +124,74 @@ def show_details(turn):
         st.code(turn.prompt, language=None)
 
 
-def tutor_page():
+def home_page():
+    """The tutor itself. Before the first question it is a title, a question box, the bat and a picture that loops paint."""
+    found = get_tutor("", "")
+    if not found:
+        return
+    tutor, messages = found
+    text = st.session_state.pop("starter", None)
+    if messages or text:
+        conversation(tutor, messages, text)
+        return
+
+    # background.html hangs the big bat above the picture. Both make room once the conversation starts.
+    words, picture = st.columns([1.4, 1], gap="large")
+    with picture, st.container(key="picture"):
+        play_view(mode="hero", pixels=PIXELS, key="hero", default=None)
+    with words, st.container(key="front"):
+        st.title("Stuck on a loop? Ask the bat.", anchor=False)
+        st.write("I am an AI tutor for Python loops. You get a hint first, not the answer.")
+        with st.container(key="ask_box"):
+            typed = st.chat_input("Type your question about loops", key="first_question", max_chars=1000)
+        with st.container(horizontal=True):
+            st.button(STARTER, on_click=go_to, args=("starter", STARTER))
+            if st.button("Quiz me", icon=":material/casino:"):
+                start_quiz(tutor, messages)
+    if typed:
+        st.session_state.starter = typed
+        st.rerun()
+
+
+def start_quiz(tutor, messages):
+    question = random.choice(json.loads((ROOT / "quiz.json").read_text(encoding="utf-8")))
+    tutor.start_quiz(question)
+    messages.append({"role": "assistant", "text": question, "turn": None, "about": "", "seconds": None})
+    st.rerun()
+
+
+def conversation(tutor, messages, text):
     side, chat = st.columns([1, 2.4], gap="large")
     with side:
-        st.title("Python Loops Tutor")
-        st.write("Ask about loops. You get hints first, and the full answer on your third try.")
-
-    api_key = get_api_key()
-    if not api_key:
-        st.error("No GEMINI_API_KEY found. See the README for how to set it.")
-        return
-    if "tutor" not in st.session_state:
-        new_session(api_key)
-    tutor = st.session_state.tutor
-    messages = st.session_state.messages
-
-    with side:
-        with st.container(horizontal=True, vertical_alignment="center"):
+        st.title("Your tutor", anchor=False)
+        st.write("You get hints first, and the full answer on your third try. This conversation follows you to every page.")
+        with st.container(horizontal=True):
             if st.button("Quiz me", icon=":material/casino:"):
-                question = random.choice(json.loads((ROOT / "quiz.json").read_text()))
-                tutor.start_quiz(question)
-                messages.append({"role": "assistant", "text": question, "turn": None})
+                start_quiz(tutor, messages)
             if st.button("Start over", icon=":material/restart_alt:"):
-                new_session(api_key)
+                new_session(get_api_key())
                 st.rerun()
         if tutor.problem:
             st.caption(f"Attempts on this problem: {tutor.problem.attempts}")
-
-    typed = st.chat_input("Ask a question or try an answer", max_chars=1000)
-    text = typed or st.session_state.pop("starter", None)
+    text = st.chat_input("Ask a question or try an answer", max_chars=1000) or text
     with chat:
-        for m in messages:
-            with st.chat_message(m["role"], avatar=FACES[m["role"]]):
-                st.markdown(m["text"])
-                if m["turn"]:
-                    show_details(m["turn"])
-
-        if not messages:
-            st.subheader("Not sure where to start?", anchor=False)
-            for starter in STARTERS:
-                st.button(starter, icon=":material/arrow_forward:", on_click=go_to, args=("starter", starter))
-
-        elif tutor.problem and messages[-1]["role"] == "assistant":
+        draw_messages(messages, details=True)
+        if tutor.problem and messages and messages[-1]["role"] == "assistant":
             with st.container(horizontal=True):
                 for reply in QUICK_REPLIES:
                     st.button(reply, key=f"quick_{reply}", on_click=go_to, args=("starter", reply))
-
         if text and send(tutor, messages, text):
             st.rerun()  # redraw, so the reply and the attempt count appear
+
+
+def guide(page):
+    """Tells a newcomer what a page is for."""
+    what, how = GUIDE[page]
+    with st.container(key="guide"):
+        columns = st.columns([1, 1.5, 1], gap="medium")
+        for column, title, body in zip(columns, ("What is this?", "What do I do?", "Stuck?"),
+                                       (what, how, "Click the bat. It can see your work and gives you a hint.")):
+            column.markdown(f"**{title}**\n\n{body}")
 
 
 def go_to(key, value):
@@ -130,52 +205,56 @@ def next_id(items, current):
 
 
 def send(tutor, messages, text):
-    """Pass a message to a tutor and store both sides. Returns False if that failed.
+    """Pass a message to the tutor and store both sides. Returns False if that failed.
 
     The reply appears on the page while it is being written.
     """
+    started, first = time.monotonic(), None
+    question = {"role": "user", "text": text, "turn": None, "about": tutor.topic, "seconds": None}
+    answer = {**question, "role": "assistant", "text": LEFT_EARLY}
+    # Stored before the reply is ready, because the learner may open another page while waiting.
+    messages += [question, answer]
+
+    def show(so_far):
+        nonlocal first
+        first = first or time.monotonic() - started
+        answer["text"] = f"{so_far}\n\n{LEFT_EARLY}"
+        reply.markdown(so_far)
+
     with st.chat_message("user", avatar=FACES["user"]):
         st.markdown(text)
+    with st.chat_message("assistant", avatar=FACES["assistant"]):
+        reply = st.empty()
+        reply.caption("Thinking…")
     try:
-        with st.chat_message("assistant", avatar=FACES["assistant"]):
-            reply = st.empty()
-            reply.caption("Thinking…")
-            try:
-                turn = tutor.respond(text, on_text=reply.markdown)
-            except Exception:
-                reply.empty()
-                raise
+        turn = tutor.respond(text, on_text=show)
     except Exception as error:
         print("Gemini error:", error)  # details go to the log, not to the learner
+        del messages[-2:]
+        reply.empty()
         st.error("The tutor could not answer. Wait a minute, then send it again.")
         return False
-    messages.append({"role": "user", "text": text, "turn": None})
-    messages.append({"role": "assistant", "text": turn.reply, "turn": turn})
+    total = time.monotonic() - started
+    answer.update(text=turn.reply, turn=turn, seconds=(first or total, total))
     return True
 
 
 @st.fragment
 def helper(topic, screen):
-    """The tutor in the rainbow gem. It knows what is on screen and has its own chat for each topic."""
+    """The tutor behind the bat. It knows what is on screen, and carries on the same conversation."""
     with st.container(key="helper"), st.popover("Ask the tutor"):
-        api_key = get_api_key()
-        if not api_key:
-            st.error("No GEMINI_API_KEY found. See the README for how to set it.")
+        found = get_tutor(topic, screen)
+        if not found:
             return
-        if topic not in st.session_state.helpers:
-            st.session_state.helpers[topic] = (new_tutor(api_key), [])
-        tutor, messages = st.session_state.helpers[topic]
-        tutor.screen = screen
+        tutor, messages = found
         chat = st.container(height=340, border=False, autoscroll=True)
         with chat:
-            if not messages:
+            draw_messages(messages, details=False)
+            if not tutor.problem:
                 st.write(f"Stuck on **{topic}**? I can see what you are working on. Ask me anything about it.")
-            for m in messages:
-                with st.chat_message(m["role"], avatar=FACES[m["role"]]):
-                    st.markdown(m["text"])
         text = None
         with st.container(horizontal=True):
-            for reply in (QUICK_REPLIES if messages else HELPER_STARTERS):
+            for reply in (QUICK_REPLIES if tutor.problem else HELPER_STARTERS):
                 if st.button(reply, key=f"helper_{reply}"):
                     text = reply
         text = st.chat_input("Ask your doubt", key="helper_input", max_chars=1000) or text
@@ -188,7 +267,7 @@ def helper(topic, screen):
 
 def lab_page():
     st.title("Block Lab")
-    st.write("Build a program from blocks. Python really runs it, and you can replay every step.")
+    guide("Block Lab")
     solved = st.session_state.solved
     pid = st.pills("Puzzles, from easiest to hardest", list(PUZZLES), key="puzzle", required=True,
                    default=None if "puzzle" in st.session_state else next(iter(PUZZLES)),
@@ -230,7 +309,7 @@ def lab_page():
 
 def traps_page():
     st.title("Loop Traps")
-    st.write("Short loops that fool experienced programmers. Predict first, then watch what happens.")
+    guide("Loop Traps")
     tid = st.pills("Traps", list(TRAPS), key="trap", required=True,
                    default=None if "trap" in st.session_state else next(iter(TRAPS)),
                    format_func=lambda i: TRAPS[i]["title"])
@@ -260,45 +339,14 @@ def traps_page():
     if result["endless"]:
         st.caption(f"This loop never ends. The replay shows the first {lab.STEPS_SHOWN} steps.")
     lab_view(mode="watch", blocks=[], given=trap["code"], pointers={}, saved=None,
-             result=result, run=tid, pixels=PIXELS, key=f"trap_{tid}", default=None)
+             result=result, run=tid, pixels=PIXELS, stuck=answers[tid] != trap["answer"], key=f"trap_{tid}", default=None)
     st.info(f"**Why:** {trap['why']}")
     st.button("Next trap", type="primary", on_click=go_to, args=("trap", next_id(TRAPS, tid)))
 
 
-def results_page():
-    st.title("Test results")
-    st.write("15 conversations with the real tutor. Some are meant to confuse it.")
-    folder = ROOT / "evaluation"
-    kinds = {"standard": "Normal question", "mistake": "Common mistake",
-             "adversarial": "Tries to trick it", "out_of_scope": "Not in the notes"}
-    if not (folder / "results.json").exists():
-        st.info("The tests have not been run yet. These are the questions.")
-        for q in json.loads((folder / "questions.json").read_text(encoding="utf-8")):
-            with st.expander(f"{q['id']}. {q['name']} ({kinds[q['type']]})"):
-                for message in q["turns"]:
-                    st.markdown("**Learner:**")
-                    st.text(message)
-        return
-    results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
-    passed = sum(r["auto_pass"] for r in results)
-    st.subheader(f"{passed} of {len(results)} passed the automatic checks", anchor=False)
-    st.caption("A program checks facts, such as the hint level. A person judges whether the hint is good.")
-    for r in results:
-        label = "PASS" if r["auto_pass"] else "FAIL"
-        with st.expander(f"{label}: {r['id']}. {r['name']} ({kinds[r['type']]})"):
-            for t in r["turns"]:
-                st.markdown("**Learner:**")
-                st.text(t["input"])
-                st.markdown(f"**Tutor:**\n\n{t['output']}")
-            for check in r["checks"]:
-                st.write(("Passed: " if check["ok"] else "Failed: ") + check["name"])
-            st.write("My verdict:", r["my_verdict"] or "not reviewed yet")
-            st.write("My observation:", r["my_observation"] or "not reviewed yet")
-
-
 def notes_page():
     st.title("Study notes")
-    st.write("Pick a topic. Every example can run, one step at a time.")
+    guide("Study notes")
     chunks = {c.title: c for c in load_chunks(ROOT / "notes" / "loops.md")}
     topics, page = st.columns([1, 2.4], gap="large")
     topic = topics.pills("Topics", list(chunks), key="topic", required=True,
@@ -321,21 +369,9 @@ def notes_page():
                 st.code(part, language="python")
 
 
-def home_page():
-    words, picture = st.columns([1.15, 1], gap="large", vertical_alignment="center")
-    with words:
-        st.title("Take your torch and hunt for knowledge", anchor=False)
-        st.write("Learn Python loops with a tutor that gives you hints before answers. Then practise with puzzles, traps and toys.")
-        with st.container(horizontal=True):
-            st.button("Ask the tutor", type="primary", on_click=go_to, args=("page", "Tutor"))
-            st.button("Explore the playground", on_click=go_to, args=("page", "Playground"))
-            st.button("Build with blocks", on_click=go_to, args=("page", "Block Lab"))
-    with picture:
-        play_view(mode="hero", pixels=PIXELS, key="hero", default=None)
-
-
 def playground_page():
     st.title("Playground")
+    guide("Playground")
     toys = {"Pixel loops": "pixels", "Range explorer": "range", "Loop race": "race"}
     toy = st.segmented_control("Toy", list(toys), key="toy", required=True, label_visibility="collapsed",
                                default=None if "toy" in st.session_state else "Pixel loops")
@@ -344,7 +380,7 @@ def playground_page():
 
 
 st.set_page_config(layout="wide", page_title="Python Loops Tutor", page_icon=":material/all_inclusive:")
-for name, empty in {"solved": set(), "builds": {}, "answers": {}, "helpers": {}}.items():
+for name, empty in {"solved": set(), "builds": {}, "answers": {}}.items():
     st.session_state.setdefault(name, empty)
 # Streamlit forgets a menu's choice while its page is hidden. Setting it again keeps it.
 for name in ("puzzle", "trap", "topic", "toy"):
@@ -352,20 +388,17 @@ for name in ("puzzle", "trap", "topic", "toy"):
         st.session_state[name] = st.session_state[name]
 PAGES = {
     "Home": st.Page(home_page, title="Home", icon=":material/home:", default=True),
-    "Tutor": st.Page(tutor_page, title="Tutor", icon=":material/forum:", url_path="tutor"),
+    "Study notes": st.Page(notes_page, title="Study notes", icon=":material/menu_book:", url_path="notes"),
     "Playground": st.Page(playground_page, title="Playground", icon=":material/palette:", url_path="playground"),
     "Block Lab": st.Page(lab_page, title="Block Lab", icon=":material/extension:", url_path="lab"),
     "Loop Traps": st.Page(traps_page, title="Loop Traps", icon=":material/bolt:", url_path="traps"),
-    "Study notes": st.Page(notes_page, title="Study notes", icon=":material/menu_book:", url_path="notes"),
-    "Test results": st.Page(results_page, title="Test results", icon=":material/fact_check:", url_path="results"),
 }
 current = st.navigation(list(PAGES.values()), position="top")
 # A button that leads to another page stores its name, because callbacks cannot switch pages.
 if target := st.session_state.pop("page", None):
     st.switch_page(PAGES[target])
 st.logo(ROOT / "pixels" / "logo.svg" if PIXELS else ROOT / "logo.svg", size="large")
-gem = base64.b64encode((ROOT / "pixels" / "gem.svg").read_bytes()).decode()
-background = (ROOT / "background.html").read_text(encoding="utf-8").replace("GEM_PICTURE", f"data:image/svg+xml;base64,{gem}", 1)
+background = (ROOT / "background.html").read_text(encoding="utf-8")
 if PIXELS:
     background = background.replace("const pixels = false", "const pixels = true")
 st.html(background, unsafe_allow_javascript=True)

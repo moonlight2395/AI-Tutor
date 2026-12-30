@@ -251,6 +251,8 @@ addEventListener("message",e=>{
   // Streamlit re-sends old results on every rerun. Only react to one we have not shown.
   if(args.result&&args.run!==shown){
     shown=args.run;waiting=false;result=args.result;at=0;
+    // The bat outside reads this number. When it goes up, the bat offers help.
+    if(args.stuck||(args.mode==="build"&&!first&&!result.solved))document.documentElement.dataset.stuck=1+Number(document.documentElement.dataset.stuck||0);
     const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
     if(first&&args.mode==="build")at=Math.max(0,result.steps.length-1);
     else{

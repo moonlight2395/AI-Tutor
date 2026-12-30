@@ -81,6 +81,14 @@ def test_hidden_test_failure_names_the_input():
     assert "hidden test" in lab.judge(puzzle, lines)["message"]
 
 
+@pytest.fixture(autouse=True)
+def fresh_models():
+    """The page shares its model connection between visitors. Tests must not share their fake ones."""
+    import streamlit as st
+
+    st.cache_resource.clear()
+
+
 def test_corner_tutor_sees_the_program(monkeypatch):
     from streamlit.testing.v1 import AppTest
 
@@ -115,7 +123,7 @@ def test_every_note_example_runs():
                 assert lab.replay(part)["error"] is None, chunk.title
 
 
-@pytest.mark.parametrize("page", ["Home", "Playground", "Block Lab", "Loop Traps", "Study notes", "Test results"])
+@pytest.mark.parametrize("page", ["Home", "Playground", "Block Lab", "Loop Traps", "Study notes"])
 def test_page_opens_without_an_error(page):
     from streamlit.testing.v1 import AppTest
 
@@ -134,7 +142,7 @@ def test_starter_question_and_quick_reply_reach_the_tutor(monkeypatch):
     monkeypatch.setattr(llm, "make_ask", lambda key: lambda system, user, on_text=None: "A clear hint.")
     monkeypatch.setattr(llm, "make_router", lambda key: lambda system, user: "CONTINUE")
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20)
-    app.session_state["page"] = "Tutor"
+    app.session_state["page"] = "Home"
     app.run()
     next(b for b in app.button if b.label == "What is a loop?").click().run()
     assert not app.exception
@@ -143,12 +151,49 @@ def test_starter_question_and_quick_reply_reach_the_tutor(monkeypatch):
     assert app.session_state["tutor"].problem.attempts == 2
 
 
-def test_home_page_leads_to_the_tutor():
+def test_conversation_follows_the_learner_to_other_pages(monkeypatch):
     from streamlit.testing.v1 import AppTest
 
+    import llm
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake")
+    monkeypatch.setattr(llm, "make_ask", lambda key: lambda system, user, on_text=None: "A clear hint.")
+    monkeypatch.setattr(llm, "make_router", lambda key: lambda system, user: "CONTINUE")
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
-    app.button[0].click().run()
-    assert not app.exception and app.title[0].value == "Python Loops Tutor"
+    next(b for b in app.button if b.label == "What is a loop?").click().run()
+    app.session_state["page"] = "Block Lab"
+    app.run()
+    assert not app.exception
+    assert "What is a loop?" in [m.value for m in app.markdown]
+    next(b for b in app.button if b.label == "Where do I start?").click().run()
+    app.session_state["page"] = "Home"
+    app.run()
+    assert [m["text"] for m in app.session_state["messages"] if m["role"] == "user"] == ["What is a loop?", "Where do I start?"]
+    assert app.session_state["tutor"].problem.question == "What is a loop?"
+
+
+def test_leaving_in_the_middle_of_a_reply_keeps_the_question(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    import llm
+
+    class PageLeft(BaseException):
+        """Stands in for the signal Streamlit uses to stop a page."""
+
+    def ask(system, user, on_text=None):
+        on_text("Half a")
+        raise PageLeft
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake")
+    monkeypatch.setattr(llm, "make_ask", lambda key: ask)
+    monkeypatch.setattr(llm, "make_router", lambda key: lambda system, user: "CONTINUE")
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
+    try:
+        next(b for b in app.button if b.label == "What is a loop?").click().run()
+    except BaseException:
+        pass
+    texts = [m["text"] for m in app.session_state["messages"]]
+    assert texts[0] == "What is a loop?" and texts[1].startswith("Half a")
 
 
 def test_background_script_has_no_raw_tags():

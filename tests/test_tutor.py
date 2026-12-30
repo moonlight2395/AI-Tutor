@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 import prompts
 from retrieval import Retriever, load_chunks
 from run_eval import code_lines, run_case, write_markdown
-from tutor import MIN_SCORE, QUICK_REPLIES, Tutor
+from tutor import MIN_SCORE, QUICK_REPLIES, SECTIONS, Tutor
 
 RETRIEVER = Retriever(load_chunks(ROOT / "notes" / "loops.md"))
 CASES = json.loads((ROOT / "evaluation" / "questions.json").read_text(encoding="utf-8"))
@@ -54,11 +54,21 @@ def test_unrelated_question_is_refused_without_the_model(question):
     ("why does my for loop have an else", "The else on a loop"),
     ("how do I loop over a dictionary", "Looping over a dictionary"),
     ("what is big O", "How fast a loop is"),
+    ("loop alternative", "Alternatives to a loop"),
+    ("what are the alternatives to loops?", "Alternatives to a loop"),
+    ("what can I use instead of a loop", "Alternatives to a loop"),
     ("why are items skipped when I remove from a list", "Changing a list while looping over it"),
 ])
 def test_beginner_wording_is_not_refused(question, section):
     chunk, score = RETRIEVER.search(question)[0]
     assert score >= MIN_SCORE and chunk.title == section
+
+
+@pytest.mark.parametrize("question", ["how do I do this without a loop", "is there another way than loops"])
+def test_loop_alternatives_reach_the_model(question):
+    matches = RETRIEVER.search(question, SECTIONS)
+    assert matches[0][1] >= MIN_SCORE
+    assert "Alternatives to a loop" in [chunk.title for chunk, _ in matches]
 
 
 def test_quiz_questions_match_the_notes():
@@ -204,6 +214,37 @@ def test_page_buttons_skip_the_router():
     tutor = Tutor(RETRIEVER, lambda s, u: "a hint", router=router)
     tutor.respond("while loop")
     assert [tutor.respond(text).level for text in QUICK_REPLIES] == [2, 3, 3]
+
+
+def test_clear_messages_skip_the_router():
+    def router(system, user):
+        raise AssertionError("the router should not be called")
+    tutor = Tutor(RETRIEVER, lambda s, u: "a hint", router=router)
+    tutor.respond("while loop")
+    assert [tutor.respond(t).action for t in ("I don't know", "idk", "4", "Just give me the code.", "give me the full code now")] == ["hint"] * 3 + ["demand"] * 2
+    with pytest.raises(AssertionError):
+        tutor.respond("no, what is a list?")
+
+
+def test_clear_first_question_on_a_practice_page_skips_the_router():
+    def router(system, user):
+        raise AssertionError("the router should not be called")
+    tutor = Tutor(RETRIEVER, lambda s, u: "a hint", router=router)
+    tutor.screen = "A puzzle about a countdown"
+    assert tutor.respond("how does a while loop work").action == "hint"
+    tutor.problem = None
+    with pytest.raises(AssertionError):
+        tutor.respond("capital of France?")
+
+
+def test_each_place_keeps_its_own_problem():
+    tutor = Tutor(RETRIEVER, fake_ask())
+    tutor.respond("while loop")
+    tutor.look_at("Liftoff", "A puzzle about a countdown")
+    assert tutor.problem is None
+    assert tutor.respond("Where do I start?").level == 1
+    tutor.look_at("", "")
+    assert tutor.problem.question == "while loop" and tutor.respond("idk").level == 2
 
 
 def test_vague_question_is_answered_when_something_is_on_screen():

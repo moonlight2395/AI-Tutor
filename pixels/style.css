@@ -41,5 +41,7 @@
 
 [data-testid="stChatMessage"] {gap: 1rem}
 
+#bat-bubble {font: 400 21px "Jersey 15", "Source Sans 3", sans-serif}
+
 /* The cave wall is drawn small and blown up. */
 #cave-rock, #cave-glow {image-rendering: pixelated}

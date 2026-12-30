@@ -260,3 +260,24 @@ print(steps)         # 9
 ```
 
 **Binary search** uses halving. In a sorted list, look at the middle item, then throw away the half that cannot contain the target.
+
+## Alternatives to a loop
+Also asked as: loop alternative, instead of a loop, without a loop, without loops, without using a loop, use instead of loops, avoid loops, replace a loop, another way, other ways to repeat, map, filter
+
+Many jobs can be done without a loop of your own. Instead of a loop, you can often use one of these:
+
+- `sum(nums)`, `max(nums)`, `min(nums)` and `len(nums)` replace a loop that adds up, compares or counts.
+- `"ha" * 3` repeats text, and `[0] * 3` repeats the items of a list.
+- `print(*nums)` prints every item on one line.
+- A comprehension, such as `[n * 2 for n in nums]`, builds a new list in one line.
+- `map` applies a function to every item, and `filter` keeps only the items you want.
+
+```python
+nums = [1, 2, 3]
+print(sum(nums))             # 6
+print("ha" * 3)              # hahaha
+print([n * 2 for n in nums]) # [2, 4, 6]
+```
+
+Most of these still go through the items one by one, but Python does it for you. They are shorter to write and easier to read.
+Use a normal loop when each turn has several steps, when you need `break`, or when you do not know how many turns you need.

@@ -11,15 +11,17 @@ SMALL_MODEL = "gemini-3.5-flash-lite"   # sorts messages, and steps in if the ot
 REST_SECONDS = 60  # after a failure, how long to leave the main model alone
 
 
-def make_ask(api_key, model=None, thinking="LOW"):
+def make_ask(api_key, model=None, thinking=None):
     """Return a function ask(system, user, on_text=None) -> str.
 
     thinking is how long the model reasons before it answers. More is slower.
+    To try another level without changing the code, set GEMINI_THINKING to MINIMAL, LOW or MEDIUM.
     on_text, if given, is called with the text so far each time more of it arrives.
     """
     client = genai.Client(api_key=api_key)
     model = model or os.getenv("GEMINI_MODEL") or TUTOR_MODEL
 
+    thinking = thinking or os.getenv("GEMINI_THINKING") or "MINIMAL"
     resting_until = 0
 
     def send(name, system, user, on_text, thinking):

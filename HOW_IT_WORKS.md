@@ -14,7 +14,7 @@ This website teaches Python loops to beginners. Its tutor gives hints before ans
 6. [Talking to Gemini, quickly](#6-talking-to-gemini-quickly)
 7. [Block Lab and Loop Traps](#7-block-lab-and-loop-traps)
 8. [The Playground](#8-the-playground)
-9. [The gem tutor](#9-the-gem-tutor)
+9. [The bat](#9-the-bat)
 10. [The web page and its look](#10-the-web-page-and-its-look)
 11. [How it is tested](#11-how-it-is-tested)
 12. [Limits](#12-limits)
@@ -41,7 +41,7 @@ To read the code, follow this order. Each file mostly needs only the ones above 
 
 | Order | File | Its one job |
 |---|---|---|
-| 1 | `notes/loops.md` | The 18 topics the tutor may teach from |
+| 1 | `notes/loops.md` | The 19 topics the tutor may teach from |
 | 2 | `retrieval.py` | Finds the topics that match a question |
 | 3 | `prompts.py` | Holds every instruction the model receives |
 | 4 | `tutor.py` | Decides: refuse or help, and at which hint level |
@@ -50,16 +50,16 @@ To read the code, follow this order. Each file mostly needs only the ones above 
 | 7 | `lab.py` | Turns blocks into a program and judges it |
 | 8 | `app.py` | Draws the pages and connects everything |
 | 9 | `lab_view/index.html` | The drag-and-drop editor and the replay |
-| 10 | `play_view/` | The Playground toys and the home page animation |
+| 10 | `play_view/` | The Playground toys |
 | 11 | `background.html` | The cave wall, the gems and the torch |
 | 12 | `pixels/` | The pixel style, logo and avatars |
-| 13 | `evaluation/run_eval.py` | Runs 15 test conversations with the real model |
+| 13 | `evaluation/run_eval.py` | Runs 16 test conversations with the real model |
 
 The content is kept apart from the code: `puzzles.json` has 14 puzzles, `traps.json` has 12 traps and `quiz.json` has the "Quiz me" questions.
 
 ## 2. Follow one message
 
-On the Tutor page, a learner types: `My while loop prints 1 forever`
+On the home page, a learner types: `My while loop prints 1 forever`
 
 | Step | What happens | Where |
 |---|---|---|
@@ -71,9 +71,9 @@ On the Tutor page, a learner types: `My while loop prints 1 forever`
 | 6. Generate | Gemini writes a hint. It appears on the page while it is being written. | `llm.py` |
 | 7. Remember | The attempt and both messages are saved. | `Problem` |
 
-Next, the learner types `I don't know`. This time there is a current problem, so a small model sorts the message first. It answers `CONTINUE`. The attempt count becomes 2, and the tutor gives a level 2 hint using the same notes.
+Next, the learner types `I don't know`. This is clearly about the current problem, so it is labelled `CONTINUE`. The attempt count becomes 2, and the tutor gives a level 2 hint using the same notes.
 
-You can see this for yourself: open **How this reply was made** under any reply on the Tutor page. It shows the notes, their scores and the exact prompt.
+You can see this for yourself: open **How this reply was made** under any reply on the home page. It shows the notes, their scores, the exact prompt and how long the reply took.
 
 ## 3. Finding the right notes
 
@@ -83,7 +83,7 @@ This technique is called **RAG**, retrieval-augmented generation: first find rel
 
 1. **Split the notes into chunks.** Each `## ` heading starts a new chunk, so one chunk is one topic.
 2. **Turn text into words.** Common words such as "the" and "what" are dropped, and "loops" and "looping" both become "loop". The example above becomes `while, loop, print, 1, forever`.
-3. **Give each word a weight.** This is **TF-IDF**. A word matters more if it is frequent in one chunk and rare in the others. `loop` is in every chunk, so its rarity weight is only 1.00. `forever` is in one chunk, so its weight is 3.25. It is a much better clue.
+3. **Give each word a weight.** This is **TF-IDF**. A word matters more if it is frequent in one chunk and rare in the others. `loop` is in every chunk, so its rarity weight is only 1.00. `forever` is in one chunk, so its weight is 3.30. It is a much better clue.
 4. **Compare.** This is **cosine similarity**. The question and each chunk become lists of weights, scaled to the same length. Multiply the weights of the words they share and add them up. 0 means no shared words, and 1 means the same mix of words.
 
 Words that are not in the notes at all get the highest weight. They match nothing, so they pull down the score of an off-topic question.
@@ -98,7 +98,7 @@ Words that are not in the notes at all get the highest weight. They match nothin
 
 The level is the number of attempts, up to 3. It is a number in Python, so nobody can talk the model into raising it.
 
-From the second message on, a small model called the **router** gives each message one label:
+From the second message on, each message gets one label. Clear ones, such as "I don't know" or "just give me the code", are recognised by simple patterns in `tutor.py`. A small model called the **router** sorts the rest:
 
 | Label | Meaning | Effect |
 |---|---|---|
@@ -125,11 +125,13 @@ Only `llm.py` knows about Gemini. It gives the rest of the program a simple func
 
 There are two models. A stronger one writes the replies. A small, fast one does the sorting, and replaces the stronger one if it fails.
 
-Four things keep the wait short:
+Six things keep the wait short:
 
 - **Streaming.** The reply is shown while it is being written. The text is held back until it is clear that it is not `NOT_IN_NOTES`, so the learner never sees that word appear.
-- **Less thinking.** The main model uses `thinking="LOW"`. `"MEDIUM"` is slower but more careful.
-- **Fewer calls.** The page's own buttons, such as "I'm stuck", always mean `CONTINUE`, so they skip the router. Greetings and thanks use no model at all.
+- **Less thinking.** The main model uses the level `MINIMAL`, the fastest. `LOW` and `MEDIUM` are slower but more careful. Set `GEMINI_THINKING` to try them.
+- **Fewer calls.** The page's own buttons, such as "I'm stuck", always mean `CONTINUE`, and messages such as "idk" are recognised without a model. A first question on a practice page that clearly matches the notes (a score of 0.20 or more) needs no sorting either. All of these skip the router. Greetings and thanks use no model at all.
+- **Remembering replies.** If exactly the same prompt was answered before, such as a starter question, the saved reply is shown at once.
+- **One shared connection.** All visitors use the same connection to Gemini, so nobody waits for a new one.
 - **Resting after a failure.** If the main model fails, usually because of a quota limit, it is skipped for 60 seconds. Otherwise every message would wait for it to fail again.
 
 ## 7. Block Lab and Loop Traps
@@ -158,14 +160,19 @@ The text is never run as code, so typing something harmful only gives an error m
 
 "Range explorer" shows where a `range` lands. "Loop race" compares how many steps fast and slow loops need.
 
-## 9. The gem tutor
+## 9. The bat
 
-The rainbow gem below the top bar, **Ask the tutor**, uses the same `Tutor` class, with one addition: it knows what is on the screen. Each learning page writes a short description into `st.session_state.screen`, such as the puzzle's goal, the learner's last program and what went wrong. That text is added to the prompt.
+The bat is the same tutor as on the home page. One `Tutor` and one list of messages are shared by the whole site, so the conversation follows the learner. Each place still keeps its own problem and attempts (`Tutor.look_at`), so being stuck on one puzzle does not raise the hint level on the next.
+
+**What it sees.** Each practice page writes a short description into `st.session_state.screen`, such as the puzzle's goal, the learner's last program and what went wrong. That text is added to the prompt.
 
 - "Why does it not work?" shares no words with the notes. Here, the tutor searches with the words on the screen instead of refusing.
-- The router checks every typed question, even the first, so off-topic questions are still refused.
+- A first typed question goes to the router unless it clearly matches the notes, so off-topic questions are still refused.
 - In Loop Traps, the answer is marked as secret until the learner has answered.
-- Each puzzle, trap, toy or topic has its own conversation.
+
+**When it offers help.** It flies around and shows a speech bubble when a program fails, a trap catches the learner, a Playground challenge is not solved after 30 seconds, or 45 seconds pass on a practice page without asking it anything. This is a guess based on simple rules, not a measurement of how the learner feels.
+
+**Leaving early.** A question is saved before its reply arrives. If the learner opens another page in the meantime, the question and any text so far are kept.
 
 ## 10. The web page and its look
 
@@ -176,8 +183,9 @@ Streamlit has no drag-and-drop editor, so `lab_view` and `play_view` are small w
 The cave is in `background.html`:
 
 - **The wall** is drawn by the graphics card. For each point, it works out how much light arrives from the torch.
-- **The flame** is a grid of heat values. Each step, heat moves up one row and cools a little. Early DOOM games used this trick.
-- **The torch** follows the cursor. It goes out when the learner switches windows and lights again when they return.
+- **The fire** on the chosen menu item is a grid of heat values. Each step, heat moves up one row and cools a little. Early DOOM games used this trick.
+- **The torch** is a cursor picture, so the computer moves it and it cannot lag behind. Its light on the wall is drawn by the page. The light goes out when the learner switches windows and returns with the cursor.
+- **The bat** is drawn from small grids of letters, one letter for each pixel.
 - **Loop tips** are carved at the sides, if the window is about 1500 pixels wide or more.
 
 The pixel look is added on top. Set `PIXELS = False` in `app.py` to go back to the smooth one.
@@ -186,7 +194,7 @@ The pixel look is added on top. Set `PIXELS = False` in `app.py` to go back to t
 
 **Unit tests** (`python -m pytest`) need no key and take a few seconds. A fake model stands in for Gemini, so they test our logic and not the model's mood. They also check the content: every puzzle's solution works, every block is needed, and every trap's answer is what Python really prints.
 
-**The evaluation** (`python evaluation/run_eval.py`) runs 15 conversations with the real model. A program checks facts, such as the hint level, the topic found and whether too much code was given away. Whether a hint is a *good* hint needs a person, so there is space for a verdict and an observation on each one.
+**The evaluation** (`python evaluation/run_eval.py`) runs 16 conversations with the real model. A program checks facts, such as the hint level, the topic found and whether too much code was given away. Whether a hint is a *good* hint needs a person, so there is space for a verdict and an observation on each one.
 
 Run the evaluation again after changing the prompts, the notes, the models or the thinking level. Use `--fresh` to replace the old results.
 
@@ -202,7 +210,7 @@ Run the evaluation again after changing the prompts, the notes, the models or th
 
 **Why not use LangChain?** The project needs one search and one prompt. Written by hand, they are short and every step can be read.
 
-**Why TF-IDF and not embeddings?** With 18 short topics it is fast, free, needs no API call and can be explained. With hundreds of pages I would switch to embeddings, and only `retrieval.py` would need to change.
+**Why TF-IDF and not embeddings?** With 19 short topics it is fast, free, needs no API call and can be explained. With hundreds of pages I would switch to embeddings, and only `retrieval.py` would need to change.
 
 **Why is the minimum score 0.10?** I compared scores for on-topic and off-topic questions. Most on-topic ones scored 0.12 or more, and most off-topic ones 0.07 or less. Some off-topic questions still get through, which is why there are two more checks.
 

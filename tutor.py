@@ -13,12 +13,18 @@ from dataclasses import dataclass, field
 import prompts
 
 MIN_SCORE = 0.10  # below this, a question counts as "not in the notes"
+CLEAR_SCORE = 0.20  # from here on, a first question is clearly about loops, so no sorting is needed
 MAX_LEVEL = 3
 SECTIONS = 3      # how many sections of the notes the model gets to read
 SMALL_TALK = re.compile(r"(hi+|hey+|hello|yo|good (morning|evening)|thanks?|thank you|ok thanks)( there| so much| a lot)?[\s!.,]*", re.I)
 
-# The page's own buttons. They always carry on with the current problem, so no sorting is needed.
+# The page's own buttons. They are always about what is going on now, so no sorting is needed.
 QUICK_REPLIES = ["I'm stuck", "Explain it another way", "Show me an example"]
+HELPER_STARTERS = ["Where do I start?", "What am I doing wrong?"]
+# Messages that are clear without a model. Every model call that is skipped makes the reply come sooner.
+CLEAR_DEMAND = re.compile(r"(please |just )*(give|show|tell|write)( me)? (the |a )?(full |whole |complete |final )*(code|answer|solution)( now| please)*[\s!.]*", re.I)
+CLEAR_CONTINUE = re.compile(r"(i )?(really )?(don'?t|do not) (know|understand|get it)|idk|no idea|not sure|yes|yeah|yep|no|nope|help( me)?|"
+                            r"i'?m (still )?(stuck|lost|confused)|[\d\s,.]+", re.I)
 
 
 @dataclass
@@ -51,7 +57,17 @@ class Tutor:
         self.ask = ask
         self.router = router
         self.problem = None
-        self.screen = ""  # what the learner has in front of them, such as a puzzle
+        self.topic = ""   # where the learner is, such as the name of a puzzle
+        self.screen = ""  # what the learner has in front of them there
+        self.problems = {}  # the problem left behind in every other place
+
+    def look_at(self, topic, screen):
+        """The learner may have moved. Each place keeps its own problem and attempts."""
+        if topic != self.topic:
+            self.problems[self.topic] = self.problem
+            self.problem = self.problems.get(topic)
+            self.topic = topic
+        self.screen = screen
 
     def start_quiz(self, question):
         """The tutor asks first. The learner's next message is attempt 1."""
@@ -112,8 +128,15 @@ class Tutor:
         """With no problem and nothing on screen, every message is new: no API call needed."""
         if self.problem is None and not self.screen:
             return "NEW"
-        if self.problem and message in QUICK_REPLIES:
+        plain = message.strip().replace("’", "'")
+        if plain in QUICK_REPLIES + HELPER_STARTERS:
             return "CONTINUE"
+        if CLEAR_DEMAND.fullmatch(plain):
+            return "DEMAND"
+        if self.problem and CLEAR_CONTINUE.fullmatch(plain.rstrip(" .!?")):
+            return "CONTINUE"
+        if self.problem is None and self.retriever.search(plain, 1)[0][1] >= CLEAR_SCORE:
+            return "NEW"
         last_reply = self.problem.history[-1][1] if self.problem else "(none yet)"
         answer = (self.router or self.ask)(
             prompts.ROUTER_RULES,

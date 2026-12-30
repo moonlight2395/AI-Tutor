@@ -2,18 +2,17 @@
 
 A web app that teaches Python loops to beginners. It answers only from the notes in `notes/loops.md` and gives hints before answers.
 
-- **Tutor:** ask a question and get hints. Needs a Gemini key.
-- **Home:** a short welcome. Every page is a cave (`background.html`), and the cursor is a torch that lights the wall, its gems and, in a wide window, hidden loop tips. Each solved puzzle or trap counts as one gem.
+- **Home:** the AI tutor. Ask a question and get hints. Needs a Gemini key.
+- **The bat:** the same tutor on every practice page. It flies around, hangs from the top bar and offers help when a learner seems stuck. It sees the puzzle, trap, toy or topic on screen, and the conversation follows the learner everywhere.
 - **Playground:** paint with nested loops, bend a `range`, and race fast loops against slow ones.
 - **Block Lab:** build 14 programs from draggable blocks, from a countdown to cycle detection. Python runs each one, and you can replay every step.
 - **Loop Traps:** predict what 12 surprising loops print, then watch why.
 
-- **Ask the tutor:** the rainbow gem below the top bar on every learning page. It sees the puzzle, trap, toy or topic on screen.
-- **Study notes:** 18 topics. Every example can be replayed step by step.
+- **Study notes:** 19 topics. Every example can be replayed step by step.
 
 Only the tutor needs a key. Progress lasts until the page is refreshed.
 
-See [HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the design.
+See [HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the design, and [TRICKY_QUESTIONS.md](TRICKY_QUESTIONS.md) for what the tutor can and cannot answer.
 
 ## Run it
 
@@ -27,7 +26,7 @@ See [HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the design.
    streamlit run app.py
    ```
 
-The models are in `llm.py`: a stronger one writes the replies and a small one sorts messages. To use another one for replies, set `GEMINI_MODEL`.
+The models are in `llm.py`: a stronger one writes the replies and a small one sorts messages. To use another one for replies, set `GEMINI_MODEL`. To change how long it thinks, set `GEMINI_THINKING` to `MINIMAL`, `LOW` or `MEDIUM`. Every page is a cave (`background.html`), and the cursor is a small torch.
 
 ## Change the look
 
@@ -37,7 +36,7 @@ The site has a pixel look, kept in `pixels/`. To go back to the smooth one, set 
 
 ```
 python -m pytest                  # logic tests, no key needed
-python evaluation/run_eval.py     # 15 conversations with the real model
+python evaluation/run_eval.py     # 16 conversations with the real model
 ```
 
 The evaluation writes `evaluation/results.json` and `evaluation/results.md`. If it stops at a quota limit, run it again and it continues. After changing the notes, prompts or code, use `--fresh`.

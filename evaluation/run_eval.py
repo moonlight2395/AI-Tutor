@@ -1,7 +1,7 @@
-"""Runs the 15 test conversations through the real tutor and saves what it said.
+"""Runs the 16 test conversations through the real tutor and saves what it said.
 
     python evaluation/run_eval.py           run tests that have no saved result yet
-    python evaluation/run_eval.py --fresh   delete saved results and run all 15
+    python evaluation/run_eval.py --fresh   delete saved results and run all 16
 
 The automatic checks cover facts a program can check. Whether a hint is a GOOD hint
 needs a person: fill in "my_verdict" and "my_observation" in results.json, then run
