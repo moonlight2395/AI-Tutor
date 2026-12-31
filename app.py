@@ -2,7 +2,6 @@
 
 import json
 import os
-import random
 import time
 from pathlib import Path
 
@@ -12,7 +11,7 @@ import streamlit.components.v1 as components
 import lab
 from llm import make_ask, make_router
 from retrieval import Retriever, load_chunks
-from tutor import HELPER_STARTERS, MAX_LEVEL, QUICK_REPLIES, Tutor
+from tutor import HELPER_STARTERS, MAX_LEVEL, QUICK_REPLIES, Tutor, load_saved
 
 ROOT = Path(__file__).parent
 PIXELS = True  # the pixel look. Set to False to go back to the smooth one.
@@ -77,7 +76,8 @@ def remember(ask):
 
 def new_session(api_key):
     chunks = load_chunks(ROOT / "notes" / "loops.md")
-    st.session_state.tutor = Tutor(Retriever(chunks), *get_models(api_key))
+    quiz, saved = (json.loads((ROOT / name).read_text(encoding="utf-8")) for name in ("quiz.json", "saved_answers.json"))
+    st.session_state.tutor = Tutor(Retriever(chunks), *get_models(api_key), quiz, load_saved(saved))
     # One conversation for the whole site: {"role", "text", "turn", "about", "seconds"}
     st.session_state.messages = []
 
@@ -108,7 +108,7 @@ def draw_messages(messages, details):
 
 def show_details(turn, seconds):
     """The transparency panel under each reply."""
-    if turn.action == "chat":
+    if turn.action in ("chat", "quiz"):
         return
     if turn.action == "refused":
         st.caption(f"Refused. {turn.reason}")
@@ -120,8 +120,9 @@ def show_details(turn, seconds):
         for chunk, score in turn.matches:
             st.markdown(f"**{chunk.title}** (match score {score:.2f})")
             st.markdown(chunk.text)
-        st.markdown("**Exact prompt sent to the model**")
-        st.code(turn.prompt, language=None)
+        if turn.prompt:
+            st.markdown("**Exact prompt sent to the model**")
+            st.code(turn.prompt, language=None)
 
 
 def home_page():
@@ -154,9 +155,7 @@ def home_page():
 
 
 def start_quiz(tutor, messages):
-    question = random.choice(json.loads((ROOT / "quiz.json").read_text(encoding="utf-8")))
-    tutor.start_quiz(question)
-    messages.append({"role": "assistant", "text": question, "turn": None, "about": "", "seconds": None})
+    messages.append({"role": "assistant", "text": tutor.ask_quiz(), "turn": None, "about": "", "seconds": None})
     st.rerun()
 
 
@@ -394,7 +393,7 @@ PAGES = {
     "Loop Traps": st.Page(traps_page, title="Loop Traps", icon=":material/bolt:", url_path="traps"),
 }
 current = st.navigation(list(PAGES.values()), position="top")
-# A button that leads to another page stores its name, because callbacks cannot switch pages.
+# The tests open a page by storing its name here.
 if target := st.session_state.pop("page", None):
     st.switch_page(PAGES[target])
 st.logo(ROOT / "pixels" / "logo.svg" if PIXELS else ROOT / "logo.svg", size="large")

@@ -7,7 +7,6 @@ A web app that teaches Python loops to beginners. It answers only from the notes
 - **Playground:** paint with nested loops, bend a `range`, and race fast loops against slow ones.
 - **Block Lab:** build 14 programs from draggable blocks, from a countdown to cycle detection. Python runs each one, and you can replay every step.
 - **Loop Traps:** predict what 12 surprising loops print, then watch why.
-
 - **Study notes:** 19 topics. Every example can be replayed step by step.
 
 Only the tutor needs a key. Progress lasts until the page is refreshed.
@@ -26,7 +25,7 @@ See [HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the design, and [TRICKY_QUESTIONS.md]
    streamlit run app.py
    ```
 
-The models are in `llm.py`: a stronger one writes the replies and a small one sorts messages. To use another one for replies, set `GEMINI_MODEL`. To change how long it thinks, set `GEMINI_THINKING` to `MINIMAL`, `LOW` or `MEDIUM`. Every page is a cave (`background.html`), and the cursor is a small torch.
+The models are in `llm.py`: a stronger one writes the replies and a small one sorts messages. To use another one for replies, set `GEMINI_MODEL`. To change how long it thinks, set `GEMINI_THINKING` to `MINIMAL`, `LOW` or `MEDIUM`. More thinking is slower.
 
 ## Change the look
 
@@ -55,4 +54,4 @@ Add an entry to `puzzles.json` or `traps.json`, then run `python -m pytest`. The
 
 ## Use your own notes
 
-Replace `notes/loops.md`. Start each topic with a `## ` heading, and add an "Also asked as:" line with words a beginner might use. Then update `quiz.json` and `evaluation/questions.json`. For a topic other than loops, also change the wording in `prompts.py`, the refusal in `tutor.py` and the titles in `app.py`.
+Replace `notes/loops.md` and the ready-made answers in `saved_answers.json`. Start each topic with a `## ` heading, and add an "Also asked as:" line with words a beginner might use. Then update `quiz.json` and `evaluation/questions.json`. For a topic other than loops, also change the wording in `prompts.py`, the refusal in `tutor.py` and the titles in `app.py`.

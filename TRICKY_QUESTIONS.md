@@ -20,6 +20,7 @@ The search finds the right notes for all of these. The tutor gives a hint first,
 | My total only has the last number. Why? | No code is shown | `total = 0` is inside the loop, so it keeps resetting | 0.51 |
 | Why does `range(5, 0, -1)` not include 0? | It counts backwards | The stop value is left out in both directions | 0.35 |
 | What can I use instead of a loop? | It asks how to avoid the topic | `sum`, `max`, repeating with `*`, comprehensions, `map` and `filter` | 0.23 |
+| bro what is a for loop ngl | Slang that is not in the notes | Slang is removed before the search | 0.23 |
 | My program is frozen | It never mentions a loop | It is probably an infinite loop | 0.13 |
 
 ## 2. Questions it refuses, as it should

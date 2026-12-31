@@ -189,11 +189,11 @@ def test_leaving_in_the_middle_of_a_reply_keeps_the_question(monkeypatch):
     monkeypatch.setattr(llm, "make_router", lambda key: lambda system, user: "CONTINUE")
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
     try:
-        next(b for b in app.button if b.label == "What is a loop?").click().run()
+        app.chat_input[0].set_value("Why is my total wrong in the loop?").run()
     except BaseException:
         pass
     texts = [m["text"] for m in app.session_state["messages"]]
-    assert texts[0] == "What is a loop?" and texts[1].startswith("Half a")
+    assert texts[0] == "Why is my total wrong in the loop?" and texts[1].startswith("Half a")
 
 
 def test_background_script_has_no_raw_tags():

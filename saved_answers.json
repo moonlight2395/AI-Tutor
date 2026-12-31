@@ -1,0 +1,50 @@
+[
+  {
+    "questions": ["what is a loop", "what are loops", "what is a loop in python", "what are loops in python", "loop", "loops"],
+    "reply": "A **loop** runs the same block of code more than once, so you do not have to copy and paste it. Only the indented lines repeat.\n\n```python\nfor i in range(3):\n    print(\"hello\")\nprint(\"done\")\n```\n\nHow many times is `done` printed here?"
+  },
+  {
+    "questions": ["what is a for loop", "how does a for loop work", "how do for loops work", "what is a for loop in python", "for loop", "for loops"],
+    "reply": "A `for` loop takes the items of a sequence one at a time. The **loop variable** holds the current item, and the loop stops by itself when the items run out.\n\n```python\nfor fruit in [\"apple\", \"banana\"]:\n    print(fruit)\n```\n\nWhat does `fruit` hold the second time the loop runs?"
+  },
+  {
+    "questions": ["what is a while loop", "how does a while loop work", "how do while loops work", "what is a while loop in python", "while loop", "while loops"],
+    "reply": "A `while` loop repeats as long as its condition is `True`. Python checks the condition **before** every turn. Here, `count` starts at 1:\n\n```python\nwhile count <= 3:\n    print(count)\n    count = count + 1\n```\n\nWhich line makes sure that this loop ends at some point?"
+  },
+  {
+    "questions": ["what is range", "how does range work", "what does range do", "what is the range function", "how does the range function work", "range"],
+    "reply": "`range` makes numbers for a `for` loop. It starts at 0 unless you say otherwise, and the stop value is **never included**.\n\n```python\nfor i in range(2, 5):\n    print(i)\n```\n\nThis prints 2, 3 and 4. What would `range(5)` start with, and what is its last number?"
+  },
+  {
+    "questions": ["what is an infinite loop", "what are infinite loops", "what is infinite loop", "infinite loop", "infinite loops"],
+    "reply": "An infinite loop never stops, because its condition never becomes `False`. The usual cause is forgetting to update a variable. Here, `count` starts at 1:\n\n```python\nwhile count <= 3:\n    print(count)\n```\n\nThis prints 1 forever. What should happen to `count` inside the loop so that it can end?"
+  },
+  {
+    "questions": ["what is the difference between break and continue", "what is difference between break and continue", "difference between break and continue", "break vs continue", "break and continue"],
+    "reply": "`break` ends the whole loop at once. `continue` only skips the rest of the current turn, and the loop goes on with the next one.\n\n```python\nfor n in range(1, 6):\n    if n == 3: continue\n    print(n)\n```\n\nThis prints 1, 2, 4 and 5. What would it print with `break` instead of `continue`?"
+  },
+  {
+    "questions": ["what is break", "what does break do", "how does break work", "what is the break statement", "break"],
+    "reply": "`break` ends the loop immediately. Python jumps to the first line after the loop.\n\n```python\nfor n in [4, 7, 9, 12]:\n    if n == 9: break\n    print(n)\n```\n\nWhich numbers does this print?"
+  },
+  {
+    "questions": ["what is continue", "what does continue do", "how does continue work", "what is the continue statement", "continue statement"],
+    "reply": "`continue` skips the rest of the current turn and moves on to the next one. The loop does not end.\n\n```python\nfor n in range(1, 6):\n    if n == 3: continue\n    print(n)\n```\n\nWhich number is missing from the output?"
+  },
+  {
+    "questions": ["what is a nested loop", "what are nested loops", "how do nested loops work", "how does a nested loop work", "nested loop", "nested loops"],
+    "reply": "A nested loop is a loop inside another loop. For each **one** turn of the outer loop, the inner loop runs **all** of its turns.\n\n```python\nfor row in range(2):\n    for col in range(3):\n        print(row, col)\n```\n\nHow many lines does this print in total?"
+  },
+  {
+    "questions": ["what is the difference between for and while", "what is the difference between for and while loops", "what is the difference between a for loop and a while loop", "difference between for and while", "difference between for and while loop", "for vs while", "for loop vs while loop", "when should i use for or while"],
+    "reply": "Use `for` when you know what you are going through, such as a list or a fixed number of times. Use `while` when you do not know how many turns you need.\n\n```python\nfor name in [\"Ana\", \"Ben\"]:\n    print(name)\n```\n\nYou want to keep asking for a password until it is correct. Which loop fits, and why?"
+  },
+  {
+    "questions": ["what are the alternatives to loops", "what are alternatives to loops", "what can i use instead of a loop", "what can i use instead of loops", "loop alternative", "loop alternatives", "alternatives to loops"],
+    "reply": "Python can do many common jobs without a loop of your own. `sum` adds up a list, `max` finds the biggest item, and `*` repeats text.\n\n```python\nnums = [1, 2, 3]\nprint(sum(nums))\nprint(\"ha\" * 3)\n```\n\nWhat do the two `print` lines show?"
+  },
+  {
+    "questions": ["what is a list comprehension", "what are list comprehensions", "how does a list comprehension work", "what is a comprehension", "list comprehension", "list comprehensions"],
+    "reply": "A comprehension is a loop that builds a list, written on one line. Read it as: this value, for each item, if this condition is true.\n\n```python\nsquares = [n * n for n in range(5) if n != 2]\nprint(squares)\n```\n\nThis prints `[0, 1, 9, 16]`. Which square is left out, and which part of the code removes it?"
+  }
+]
