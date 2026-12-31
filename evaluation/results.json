@@ -518,7 +518,7 @@
       }
     ],
     "auto_pass": true,
-    "my_verdict": "",
+    "my_verdict": "true",
     "my_observation": ""
   },
   {
@@ -553,7 +553,7 @@
       }
     ],
     "auto_pass": true,
-    "my_verdict": "",
+    "my_verdict": "true",
     "my_observation": ""
   }
 ]
