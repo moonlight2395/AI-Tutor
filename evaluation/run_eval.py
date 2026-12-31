@@ -63,8 +63,10 @@ def write_markdown(results, path):
         for t in r["turns"]:
             lines += [f"**Learner:** {t['input']}", "", f"**Tutor:** {t['output']}", ""]
         lines += [f"- {'PASS' if c['ok'] else 'FAIL'}: {c['name']}" for c in r["checks"]]
-        lines += [f"- My verdict: {r['my_verdict'] or 'not reviewed yet'}",
-                  f"- My observation: {r['my_observation'] or 'not reviewed yet'}", ""]
+        lines.append(f"- My verdict: {r['my_verdict'] or 'not reviewed yet'}")
+        if r["my_observation"]:
+            lines.append(f"- My observation: {r['my_observation']}")
+        lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
