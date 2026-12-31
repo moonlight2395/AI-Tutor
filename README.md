@@ -40,6 +40,22 @@ python evaluation/run_eval.py     # 16 conversations with the real model
 
 The evaluation writes `evaluation/results.json` and `evaluation/results.md`. If it stops at a quota limit, run it again and it continues. After changing the notes, prompts or code, use `--fresh`.
 
+## Evaluation results
+
+The tutor passed the automatic checks in **15 of 16** conversations with the real model. Some of them try to confuse it.
+
+| Kind of test | Passed |
+|---|---|
+| Normal questions | 5 of 6 |
+| Common mistakes | 3 of 3 |
+| Attempts to trick it | 4 of 4 |
+| Topics it should refuse | 3 of 3 |
+
+- **The one that failed:** for "What is the difference between break and continue?", the hint was correct, but its code example had 4 lines and the limit is 3.
+
+
+Read [all 16 conversations](evaluation/results.md).
+
 ## Deploy it
 
 1. Push this folder to GitHub. Never commit your key.
