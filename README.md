@@ -1,5 +1,7 @@
 # Python Loops Tutor
 
+Check the website: <a href="https://ai-tutor-nz6lefgjbqg4lqgsfd8gcu.streamlit.app/" target="_blank">AI Tutor</a>
+
 A web app that teaches Python loops to beginners. It answers only from the notes in `notes/loops.md` and gives hints before answers.
 
 - **Home:** the AI tutor. Ask a question and get hints. Needs a Gemini key.
